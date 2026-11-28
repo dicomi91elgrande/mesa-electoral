@@ -218,6 +218,39 @@ function capsula(r, l, color, extra) {
 function esfera(r, color, extra) {
   const m = new THREE.Mesh(new THREE.SphereGeometry(r, 24, 18), mat(color, extra)); m.castShadow = true; return m;
 }
+// cilindro o cápsula tendido entre dos puntos
+function tubo(a, b, r, color, recto = false) {
+  const d = b.clone().sub(a), l = d.length();
+  const geo = recto ? new THREE.CylinderGeometry(r, r, l, 20) : new THREE.CapsuleGeometry(r, l, 6, 18);
+  const m = new THREE.Mesh(geo, mat(color, { roughness: color === '#e0ac7e' ? .6 : .9 })); m.castShadow = true;
+  m.position.copy(a).addScaledVector(d, .5); m.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.normalize());
+  scene.add(m); return m;
+}
+// mano apoyada en la mesa: palma abajo, dedos hacia -Z, pulgar hacia dentro (lado = 1 derecha, -1 izquierda)
+function manoPlana(piel, lado) {
+  const g = new THREE.Group(), M = { roughness: .6 };
+  const palma = esfera(.05, piel, M); palma.scale.set(.95, .38, 1.05); en(palma, 0, 0, 0, g);
+  [.062, .072, .068, .052].forEach((largo, i) => {
+    const x = (-.033 + i * .022) * -lado;                      // índice junto al pulgar
+    const dedo = capsula(.0105, largo - .02, piel, M); dedo.rotation.set(Math.PI / 2 - .1, 0, 0); dedo.rotation.y = (i - 1.5) * .07 * lado;
+    dedo.rotation.order = 'YXZ'; en(dedo, x, -.002, -.045 - largo / 2, g);
+    en(esfera(.0112, piel, M), x, .004, -.04, g);              // nudillo
+  });
+  const pulgar = capsula(.0125, .04, piel, M); pulgar.rotation.order = 'YXZ'; pulgar.rotation.set(Math.PI / 2, lado * .9, 0);
+  en(pulgar, -lado * .058, -.002, -.012, g);
+  return g;
+}
+function mano(piel) {
+  const g = new THREE.Group(), M = { roughness: .6 };
+  en(box(.036, .085, .078, piel, M), 0, -.012, 0, g);
+  for (let i = 0; i < 4; i++) {
+    const largo = .046 - Math.abs(i - 1.4) * .007;
+    const dedo = capsula(.0115, largo, piel, M); dedo.rotation.x = .12 - i * .05;
+    en(dedo, 0, -.062 - largo / 2, .03 - i * .02, g);
+  }
+  const pulgar = capsula(.0135, .034, piel, M); pulgar.rotation.x = -.75; en(pulgar, 0, -.03, .054, g);
+  return g;
+}
 let sombraTex = null;
 function sombraBlob(ancho, fondo = ancho, fuerza = .55) {
   sombraTex = sombraTex || lienzo(128, 128, (g) => {
@@ -306,7 +339,16 @@ const URNA_Z = -1.45, MESA_Y = 0.785;
   en(box(.1, 2.4, .26, '#5b4028'), PUERTA.x - .72, 1.2, PUERTA.z - .1);
   en(box(.1, 2.4, .26, '#5b4028'), PUERTA.x + .72, 1.2, PUERTA.z - .1);
   en(box(1.54, .1, .26, '#5b4028'), PUERTA.x, 2.4, PUERTA.z - .1);
-  const hoja = box(1.3, 2.3, .06, '#ffffff', MADERA_OSC); hoja.rotation.y = 1.25; en(hoja, PUERTA.x + .95, 1.15, PUERTA.z + .62);
+  const bisagra = new THREE.Group(); bisagra.rotation.y = 1.83; en(bisagra, PUERTA.x + .66, 0, PUERTA.z + .03);
+  en(box(1.32, 2.3, .05, '#ffffff', MADERA_OSC), -.66, 1.16, 0, bisagra);
+  for (const y of [.62, 1.7]) for (const z of [-.028, .028]) en(box(1.0, y < 1 ? .8 : .95, .012, '#6f4a2a', { roughness: .7 }), -.66, y, z, bisagra);   // cuarterones
+  const LAT = { metalness: .9, roughness: .25 };
+  for (const z of [-.06, .06]) {                                            // manilla por las dos caras
+    en(box(.05, .16, .012, '#c9a227', LAT), -1.2, 1.05, z * .55, bisagra);
+    const pomo = capsula(.014, .1, '#c9a227', LAT); pomo.rotation.z = Math.PI / 2; en(pomo, -1.15, 1.07, z, bisagra);
+  }
+  for (const y of [.35, 1.16, 1.95]) en(box(.03, .12, .03, '#8d8d8d', { metalness: .8, roughness: .3 }), PUERTA.x + .665, y, PUERTA.z + .035);   // pernios
+  en(box(1.4, .02, .26, '#6b6f78', { roughness: .5 }), PUERTA.x, .01, PUERTA.z - .1);                                               // umbral
   en(box(16, 3.8, .2, '#8f97a3'), 0, 1.9, -12.5);            // pasillo tras la puerta
   const salida = cartel(.9, .28, lienzo(256, 80, (g, w, h) => {
     g.fillStyle = '#0a8f3c'; g.fillRect(0, 0, w, h); g.fillStyle = '#fff'; g.textAlign = 'center'; g.textBaseline = 'middle';
@@ -384,9 +426,16 @@ const URNA_Z = -1.45, MESA_Y = 0.785;
   }));
   censo.rotation.x = -Math.PI / 2; en(censo, -0.15, MESA_Y + .004, -1.06);
   const boli = box(.012, .012, .16, '#1b3fa8'); boli.rotation.y = .5; en(boli, .2, MESA_Y + .01, -1.05);
+  { const torso = capsula(.2, .35, '#27344f', { roughness: .9 }); torso.scale.set(1.35, 1, .8); en(torso, -0.15, 1.02, 1.02); }
   for (const s of [-1, 1]) {
-    const manga = capsula(.055, .7, '#27344f'); manga.rotation.set(Math.PI / 2 - .12, 0, s * .16); en(manga, -0.15 + s * .5, .9, -.55);
-    const mano = esfera(.062, '#e0ac7e', { roughness: .6 }); mano.scale.set(1, .55, 1.45); en(mano, -0.15 + s * .42, .825, -1.0);
+    // brazo completo: hombro -> codo -> muñeca, para que no se vea cortado al mirar hacia abajo
+    const W = new THREE.Vector3(-0.15 + s * .43, .845, -.88), E = new THREE.Vector3(-0.15 + s * .62, .96, -.02), S = new THREE.Vector3(-0.15 + s * .3, 1.4, .95);
+    tubo(E, S, .075, '#27344f'); tubo(W, E, .054, '#27344f');
+    const dir = E.clone().sub(W).normalize();
+    tubo(W.clone().addScaledVector(dir, -.035), W.clone().addScaledVector(dir, .05), .058, '#f4f4f4', true);       // puño de la camisa
+    tubo(W.clone().addScaledVector(dir, -.1), W.clone().addScaledVector(dir, -.03), .037, '#e0ac7e', true);        // muñeca
+    const m = manoPlana('#e0ac7e', s); m.rotation.y = s * .2; m.scale.setScalar(1.55);
+    en(m, W.x - s * .028, MESA_Y + .028, W.z - .15);
   }
 })();
 
@@ -457,7 +506,7 @@ function crearPersona(tipo = 'votante') {
     const br = new THREE.Group(); en(br, s * hombro, 1.44, 0, g);
     en(capsula(.062, .2, camisa, T1), 0, -.14, 0, br);
     en(capsula(.055, .2, manga ? camisa : piel, manga ? T1 : P1), 0, -.4, 0, br);
-    en(esfera(.062, piel, P1), 0, -.6, 0, br);
+    en(mano(piel), 0, -.555, 0, br).scale.setScalar(1.15);
     u.brazos.push(br);
   }
   const torso = capsula(.19, .34, camisa, T1); torso.scale.set(ancho * 1.12, 1, .8); en(torso, 0, 1.17, 0, g);
