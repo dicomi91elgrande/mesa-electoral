@@ -624,10 +624,12 @@ let robos = [];           // [{party, e, fin, resuelto, salida}]
 let fase = 'mesa';        // mesa | conteo | resultados
 let pedirConteo = false, cerrarResultados = null, nSeq = 0;
 let hackHasta = 0, camFoco = null;
+let gratisUsados = new Set();     // quién ha gastado ya su voto gratis en estas elecciones
 let especiales = {};
 const sse = { boot: '', last: 0 };
 
-function ordenar() { cola.sort((a, b) => b.coins - a.coins || a.n - b.n); }
+// Primero quien regaló (más monedas, antes); después quien entró gratis con «yo», por orden de llegada.
+function ordenar() { cola.sort((a, b) => (b.gratis ? 0 : b.coins) - (a.gratis ? 0 : a.coins) || a.n - b.n); }
 
 // Los cuatro primeros votantes de la cola esperan de pie junto a la entrada.
 const fila = new Map();        // entrada de la cola -> personaje
@@ -663,7 +665,7 @@ function volcar() {
     const pend = actual && !actual.cerrado ? [actual.e, ...cola] : cola;
     try {
       localStorage.setItem(CLAVE, JSON.stringify({
-        votos, cola: pend.slice(0, 300), nSeq, boot: sse.boot, last: sse.last,
+        votos, cola: pend.slice(0, 300), nSeq, boot: sse.boot, last: sse.last, gratis: [...gratisUsados].slice(-3000),
         robos: robos.filter(r => !r.resuelto).map(r => ({ party: r.party, e: r.e, queda: Math.max(1, r.fin - T) })),
       }));
     } catch { /* almacenamiento lleno o bloqueado */ }
@@ -692,7 +694,7 @@ function cargar() {
     if (!d || Q.has('nuevo')) return;
     for (const p of PARTIDOS) votos[p.id] = Math.max(0, +d.votos?.[p.id] || 0);
     cola = (d.cola || []).filter(e => e && e.uid && e.tipo); nSeq = +d.nSeq || cola.length;
-    sse.boot = d.boot || ''; sse.last = +d.last || 0;
+    sse.boot = d.boot || ''; sse.last = +d.last || 0; gratisUsados = new Set(d.gratis || []);
     for (const r of d.robos || []) {
       if (!urnas[r.party] || urnas[r.party].robada) continue;
       urnas[r.party].robada = true; urnas[r.party].g.visible = false;
@@ -705,12 +707,12 @@ function cargar() {
 const ICONO = { voto: '🗳️', pucherazo: '💰', atraco: '🔫' };
 function pintarCola() {
   const fila = (e, ahora) => `<div class="q t-${e.tipo}${ahora ? ' ahora' : ''}"><img data-u="${esc(e.img || '')}" data-n="${esc(e.name)}"><b>${esc(e.name)}</b>` +
-    `<span>${e.tipo === 'voto' ? fmt(e.coins) + ' 🗳️' : ICONO[e.tipo] + ' ' + e.tipo.toUpperCase()}</span></div>`;
+    `<span>${e.tipo === 'voto' ? (e.gratis ? '«yo» · ' : '') + fmt(e.coins) + ' 🗳️' : ICONO[e.tipo] + ' ' + e.tipo.toUpperCase()}</span></div>`;
   let h = `<h3><span>COLA PARA VOTAR</span><i>${cola.length}</i></h3>`;
   if (actual) h += fila(actual.e, true);
   h += cola.slice(0, actual ? 6 : 7).map(e => fila(e)).join('');
   if (cola.length > (actual ? 6 : 7)) h += `<div class="mas">+ ${cola.length - (actual ? 6 : 7)} más esperando</div>`;
-  if (!actual && !cola.length) h += '<div class="vacia">Nadie en la cola.<br>¡Envía un regalo para votar!</div>';
+  if (!actual && !cola.length) h += '<div class="vacia">Nadie en la cola.<br>¡Escribe «yo» o envía un regalo!</div>';
   $('cola').innerHTML = h;
   ordenarFila();
   for (const img of $('cola').querySelectorAll('img')) foto(img, img.dataset.u, img.dataset.n);
@@ -738,7 +740,7 @@ function pintarLeyenda() {
     const i = especiales[tipo];
     return `<div>${i ? `<img src="${esc(i.img)}" referrerpolicy="no-referrer" alt="">` : emoji}<span><b>${esc(i ? i.name : emoji)}</b> ${txt}</span></div>`;
   };
-  $('leyenda').innerHTML = `<div>🎁<span><b>Cualquier regalo</b> = votar · 1 moneda = 1 voto</span></div>` +
+  $('leyenda').innerHTML = `<div>💬<span>Escribe <b>yo</b> = 1 voto</span></div><div>🎁<span><b>Regalo</b> = 1 voto por moneda y pasas delante</span></div>` +
     reg('ciberataque', '💻', `Ciberataque ±${CFG.ciber}`) + reg('pucherazo', '💰', `Pucherazo −${CFG.pucherazo}`) +
     reg('atraco', '🔫', 'Atraco a una urna') + reg('policia', '🚓', 'Llama a la policía');
 }
@@ -995,6 +997,7 @@ async function conteo() {
   while (robos.length) await sleep(.3);                    // policía de camino: espera a que deje la urna
   decir('¡Se cierra el colegio electoral! Comienza el escrutinio.', 4); sfx.bien();
   await sleep(1.8);
+  gratisUsados.clear();                                     // elecciones nuevas: todos pueden volver a decir «yo»
   const final = { ...votos }, total = PARTIDOS.reduce((s, p) => s + final[p.id], 0), max = Math.max(1, ...Object.values(final));
   $('filas').innerHTML = PARTIDOS.map(p => `<div class="fila" id="fila-${p.id}" style="--c:${p.color}"><div class="n">${p.nombre}</div>` +
     `<div class="barra"><i></i></div><div class="v">0</div><div class="pc"></div></div>`).join('');
@@ -1054,10 +1057,10 @@ function onGift(g) {
   if (tipo === 'voto') {
     if (coins <= 0) return;
     if (actual && actual.e.tipo === 'voto' && actual.e.uid === g.uid && !actual.cerrado) {
-      actual.e.coins += coins; pintarFicha(actual.e); flota('+' + fmt(coins), actual.p.position.x, 2.2, actual.p.position.z, '#ffd75a');
+      actual.e.coins += coins; actual.e.gratis = false; pintarFicha(actual.e); flota('+' + fmt(coins), actual.p.position.x, 2.2, actual.p.position.z, '#ffd75a');
     } else {
       const e = cola.find(e => e.uid === g.uid && e.tipo === 'voto');
-      if (e) { e.coins += coins; if (g.img) e.img = g.img; }
+      if (e) { e.coins += coins; e.gratis = false; if (g.img) e.img = g.img; }
       else cola.push({ uid: g.uid, name: g.name || g.uid, img: g.img || '', coins, tipo: 'voto', n: ++nSeq });
     }
   } else {
@@ -1066,6 +1069,15 @@ function onGift(g) {
   }
   if (coins >= 500) sfx.moneda(); else sfx.pop();
   ordenar(); pintarCola(); guardar();
+}
+// «yo» en el chat: entra a votar gratis con 1 voto, una vez por elecciones y detrás de los regalos.
+function onJoin(j) {
+  if (!j || !j.uid || gratisUsados.has(j.uid)) return;
+  if (cola.some(e => e.uid === j.uid && e.tipo === 'voto') || (actual && actual.e.uid === j.uid && actual.e.tipo === 'voto' && !actual.cerrado)) return;
+  if (cola.length >= 400) return;
+  gratisUsados.add(j.uid);
+  cola.push({ uid: j.uid, name: j.name || j.uid, img: j.img || '', coins: 1, tipo: 'voto', gratis: true, n: ++nSeq });
+  sfx.pop(); ordenar(); pintarCola(); guardar();
 }
 function onChat(c) {
   if (!c || !P[c.party]) return;
@@ -1103,7 +1115,7 @@ function conectar() {
     let e; try { e = JSON.parse(m.data); } catch { return; }
     if (e.kind === 'hello') { if (e.boot !== sse.boot) { sse.boot = e.boot; sse.last = 0; guardar(); } return; }
     if (e.id) { if (e.id <= sse.last) return; sse.last = e.id; guardarPend = true; }
-    if (e.kind === 'gift') onGift(e); else if (e.kind === 'chat') onChat(e); else if (e.kind === 'cmd') onCmd(e.cmd);
+    if (e.kind === 'gift') onGift(e); else if (e.kind === 'chat') onChat(e); else if (e.kind === 'join') onJoin(e); else if (e.kind === 'cmd') onCmd(e.cmd);
   };
 }
 
@@ -1115,6 +1127,7 @@ function demo() {
       await sleep(2 + Math.random() * 5);
       if (cola.length > 6) continue;
       const name = pick(nombres) + Math.floor(Math.random() * 90), r = Math.random();
+      if (Math.random() < .35) { onJoin({ uid: name.toLowerCase(), name, img: '' }); continue; }
       const tipo = r < .07 ? 'ciberataque' : r < .14 ? 'pucherazo' : r < .2 ? 'atraco' : r < .32 ? 'policia' : 'voto';
       onGift({ uid: name.toLowerCase(), name, img: '', coins: tipo === 'voto' ? pick([1, 1, 5, 10, 30, 99, 199, 500, 1000]) : 500, tipo });
     }
@@ -1209,6 +1222,7 @@ function cuadro(ahora) {
 // para probar desde la consola: mesa.regalo('Ana', 50), mesa.chat('Ana', 'psoe'), mesa.avanzar(10)…
 window.mesa = {
   regalo: (name, coins = 1, tipo = 'voto', img = '') => onGift({ uid: String(name).toLowerCase().replace(/\s+/g, ''), name, img, coins, tipo }),
+  yo: (name, img = '') => onJoin({ uid: String(name).toLowerCase().replace(/\s+/g, ''), name, img }),
   chat: (name, party) => onChat({ uid: String(name).toLowerCase().replace(/\s+/g, ''), party }),
   cmd: onCmd,
   audio: () => ({ estado: ac && ac.state, ajustes: { ...AJ }, compas: MUS.i }),

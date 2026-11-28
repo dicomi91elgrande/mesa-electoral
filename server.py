@@ -7,6 +7,7 @@ MESA ELECTORAL - simulador de presidente de mesa para TikTok LIVE.
 - Juego (16:9, ventana a capturar): /
 - Panel de pruebas y control:       /panel
 - WebHook de Interactive:           /webhook   (POST JSON)
+- Quien comenta «yo» entra a votar gratis con 1 voto (detrás de los regalos).
 - Atajos (GET):                     /do/siguiente  /do/conteo
 
 El servidor solo clasifica y reenvía: la partida (cola, votos, atracos) vive en la página
@@ -127,6 +128,12 @@ def party_of(text):
     return best[1] if best else None
 
 
+def wants_in(text):
+    """«yo», «YO!!», «yo porfa», «yooo»… pero no una frase larga que empiece por «yo»."""
+    words = re.findall(r'[^\W\d_]+', str(text or '').lower())
+    return bool(words) and len(str(text)) <= 24 and re.fullmatch(r'yo+', slug(words[0])) is not None
+
+
 # ---------------------------------------------------------------- regalos
 GIFTS, GIFT_IDS, GIFT_NAMES = [], {}, {}
 
@@ -195,10 +202,13 @@ def handle_webhook(obj):
     comment = obj.get('comment') or obj.get('message') or obj.get('text')
     if event == 'comment' or (comment is not None and 'coins' not in obj):
         party = party_of(comment)
-        if not party:
-            return 'comment:ignorado'
-        push('chat', uid=uid, name=name, party=party)
-        return 'comment:' + party
+        if party:
+            push('chat', uid=uid, name=name, party=party)
+            return 'comment:' + party
+        if wants_in(comment):                  # «yo» = entra a votar gratis con 1 voto
+            push('join', uid=uid, name=name, img=img)
+            return 'comment:yo'
+        return 'comment:ignorado'
     if event in ('gift', 'coins') or 'coins' in obj:
         gift = find_gift(obj.get('giftid'), obj.get('giftname'))
         try:
@@ -240,9 +250,12 @@ def api_action(a, d):
     elif a == 'chat':
         name = str(d.get('name') or '').strip()
         party = party_of(d.get('text'))
-        if not name or not party:
-            return 'Falta el nombre o el comentario no nombra ningún partido'
-        push('chat', uid=norm_uid(name), name=name, party=party)
+        if name and party:
+            push('chat', uid=norm_uid(name), name=name, party=party)
+        elif name and wants_in(d.get('text')):
+            push('join', uid=norm_uid(name), name=name, img=clean_img(d.get('img')))
+        else:
+            return 'Falta el nombre, o el comentario no es «yo» ni nombra un partido'
     elif a == 'test':
         for _ in range(min(20, max(1, int(d.get('n') or 5)))):
             name = random.choice(TEST_NAMES) + str(random.randint(1, 99))

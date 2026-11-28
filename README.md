@@ -25,6 +25,7 @@ Cada `git push` redepliega; los votos no se pierden porque viven en el navegador
 
 | Regalo | Efecto |
 | --- | --- |
+| Comentar `yo` | Entra en la cola gratis con 1 voto, una vez por elecciones (hasta el siguiente conteo). |
 | Cualquiera | Entra en la cola para votar. 1 moneda = 1 voto. Si regala más mientras espera, se suma. |
 | Super GG | **Ciberataque**: el ordenador sale hackeado y un partido al azar gana o pierde 50 votos. |
 | Money Gun | **Pucherazo**: soborna al presidente y elige de qué urna se quitan 150 votos. |
@@ -32,7 +33,8 @@ Cada `git push` redepliega; los votos no se pierden porque viven en el navegador
 | Giraffe | **Policía**: si hay un atraco en marcha, detienen al ladrón y la urna vuelve con sus votos. Sin atraco, vota como un regalo normal. |
 
 - Los cuatro primeros votantes de la cola esperan de pie en fila junto a la entrada.
-- La cola se ordena por monedas (más monedas, antes); a igualdad, por llegada.
+- La cola: primero quien regaló, ordenado por monedas (más monedas, antes); después quien entró con `yo`, por llegada.
+  Si alguien que entró con `yo` regala mientras espera, pasa al grupo de los regalos y conserva su voto gratis.
 - En la mesa: el presidente pide el DNI (foto de perfil y nombre), pregunta y empieza un reloj de 20 s.
   El espectador contesta en el chat con el partido: `pp`, `vox`, `psoe`, `frente amplio` (también `frente`).
 - Al llegar el reloj a cero **no pasa solo**: espera a «Siguiente». Con `?auto` en la dirección pasa solo.

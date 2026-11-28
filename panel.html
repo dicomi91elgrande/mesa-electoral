@@ -40,6 +40,7 @@
     <button class="rojo" onclick="regalo('atraco')">🔫 Galaxy</button>
     <button onclick="regalo('policia')">🦒 Jirafa</button>
     <h2 style="margin-top:14px">SU COMENTARIO</h2>
+    <button onclick="chat('yo')">«yo» (entra gratis)</button>
     <button onclick="chat('pp')" style="background:#1d84ce">PP</button>
     <button onclick="chat('vox')" style="background:#4fa81a">VOX</button>
     <button onclick="chat('psoe')" style="background:#e30613">PSOE</button>
@@ -62,7 +63,7 @@ async function api(body) {
   const d = await r.json(); $('msg').textContent = d.ok ? '' : (d.error || 'Error');
 }
 const regalo = tipo => api({ action: 'gift', name: $('nombre').value, img: $('img').value, coins: tipo ? 0 : +$('monedas').value, tipo });
-const chat = text => api({ action: 'chat', name: $('nombre').value, text });
+const chat = text => api({ action: 'chat', name: $('nombre').value, img: $('img').value, text });
 function pintar(s) {
   if (!s) return;
   $('estado').innerHTML = Object.keys(NOM).map(k => `<div class="v" style="background:${COL[k]}"><span>${NOM[k]}</span><span>${(s.votos[k] || 0).toLocaleString('es-ES')}</span></div>`).join('') +
