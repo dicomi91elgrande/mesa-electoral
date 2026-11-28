@@ -55,6 +55,9 @@ Cada `git push` redepliega; los votos no se pierden porque viven en el navegador
 | Siguiente | `N`, `→` o espacio | Ctrl+Alt+Shift+S | `/do/siguiente` |
 | Conteo final | `C` (otra vez para cerrar) | Ctrl+Alt+Shift+C | `/do/conteo` |
 
+Stream Deck: «Perfil 5», teclas SIGUIENTE y CONTEO FINAL (acción Sitio web, GET en segundo plano a las URL de Render; no necesitan `atajos.ahk`).
+Copia del perfil vacío original en `streamdeck-perfil5-backup.sdProfile`.
+
 Cámara: arrastra con el ratón para girar la vista, rueda para acercar o alejar y doble clic para volver al centro.
 
 Sonido: música de fondo y efectos sintetizados (sin archivos). `M` = música sí/no, `0` = silencio total; `?mudo` arranca en silencio.
