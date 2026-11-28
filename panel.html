@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Mesa electoral · panel</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+  body { margin: 0; font-family: "Segoe UI", system-ui, sans-serif; background: #10151f; color: #e8ecf3; padding: 18px; }
+  h1 { font-size: 20px; margin: 0 0 14px; } h2 { font-size: 14px; letter-spacing: .08em; opacity: .75; margin: 0 0 10px; }
+  .rejilla { display: grid; grid-template-columns: repeat(auto-fit, minmax(330px, 1fr)); gap: 14px; }
+  .caja { background: #1a2130; border-radius: 10px; padding: 14px; }
+  button { font: inherit; font-weight: 700; color: #fff; background: #2f4a80; border: 0; border-radius: 8px; padding: 9px 12px; cursor: pointer; margin: 3px 3px 3px 0; }
+  button:hover { filter: brightness(1.2); } button.rojo { background: #a32323; } button.verde { background: #1f7a3a; } button.negro { background: #000; color: #37ff5a; } button.oro { background: #b98900; }
+  input { font: inherit; padding: 8px; border-radius: 8px; border: 1px solid #3a4560; background: #0e1320; color: #fff; width: 100%; margin-bottom: 8px; }
+  .fila { display: flex; gap: 8px; } .fila input { flex: 1; }
+  .v { display: flex; justify-content: space-between; padding: 6px 10px; border-radius: 6px; margin-top: 5px; font-weight: 800; font-size: 18px; }
+  .q { display: flex; justify-content: space-between; padding: 4px 8px; background: #232c40; border-radius: 6px; margin-top: 4px; font-size: 14px; }
+  #msg { min-height: 20px; color: #ffb4b4; font-size: 14px; margin-top: 6px; } small { opacity: .65; }
+  code { background: #0e1320; padding: 2px 6px; border-radius: 4px; }
+</style>
+</head>
+<body>
+<h1>🗳️ Mesa electoral · panel de control</h1>
+<div class="rejilla">
+  <div class="caja">
+    <h2>PRESIDENTE</h2>
+    <button class="oro" onclick="api({action:'siguiente'})">⏭ Siguiente <small>(N)</small></button>
+    <button class="oro" onclick="api({action:'conteo'})">📊 Conteo final <small>(C)</small></button>
+    <button class="rojo" onclick="if(confirm('¿Borrar votos y cola?'))api({action:'reset'})">Reiniciar todo</button>
+    <p><small>Con la ventana del juego activa: <code>N</code> = siguiente, <code>C</code> = conteo (y otra vez para cerrar los resultados).</small></p>
+    <div id="estado"></div>
+  </div>
+  <div class="caja">
+    <h2>SIMULAR ESPECTADOR</h2>
+    <div class="fila"><input id="nombre" placeholder="Nombre" value="Ana"><input id="monedas" type="number" min="1" value="10" style="max-width:110px"></div>
+    <input id="img" placeholder="URL de foto de perfil (opcional)">
+    <button onclick="regalo()">🎁 Regalo (votar)</button>
+    <button class="negro" onclick="regalo('ciberataque')">☠ Super GG</button>
+    <button class="verde" onclick="regalo('pucherazo')">💰 Money Gun</button>
+    <button class="rojo" onclick="regalo('atraco')">🔫 Galaxy</button>
+    <button onclick="regalo('policia')">🦒 Jirafa</button>
+    <h2 style="margin-top:14px">SU COMENTARIO</h2>
+    <button onclick="chat('pp')" style="background:#1d84ce">PP</button>
+    <button onclick="chat('vox')" style="background:#4fa81a">VOX</button>
+    <button onclick="chat('psoe')" style="background:#e30613">PSOE</button>
+    <button onclick="chat('frente amplio')" style="background:#8e2a8b">FRENTE AMPLIO</button>
+    <p><button onclick="api({action:'test',n:5})">+5 votantes al azar</button></p>
+    <div id="msg"></div>
+  </div>
+  <div class="caja">
+    <h2>COLA</h2>
+    <div id="cola"><small>Abre el juego para ver la cola.</small></div>
+  </div>
+</div>
+<script>
+const COL = { pp: '#1d84ce', vox: '#4fa81a', psoe: '#e30613', fa: '#8e2a8b' }, NOM = { pp: 'PP', vox: 'VOX', psoe: 'PSOE', fa: 'FRENTE AMPLIO' };
+const tok = new URLSearchParams(location.search).get('token');
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+async function api(body) {
+  const r = await fetch('/api' + (tok ? '?token=' + encodeURIComponent(tok) : ''), { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+  const d = await r.json(); $('msg').textContent = d.ok ? '' : (d.error || 'Error');
+}
+const regalo = tipo => api({ action: 'gift', name: $('nombre').value, img: $('img').value, coins: tipo ? 0 : +$('monedas').value, tipo });
+const chat = text => api({ action: 'chat', name: $('nombre').value, text });
+function pintar(s) {
+  if (!s) return;
+  $('estado').innerHTML = Object.keys(NOM).map(k => `<div class="v" style="background:${COL[k]}"><span>${NOM[k]}</span><span>${(s.votos[k] || 0).toLocaleString('es-ES')}</span></div>`).join('') +
+    `<p><small>Fase: ${s.fase}` + (s.robos.length ? ' · 🚨 ' + s.robos.map(r => `${NOM[r.party]} robada por ${esc(r.name)} (${r.queda}s)`).join(', ') : '') + '</small></p>';
+  $('cola').innerHTML = (s.actual ? `<div class="q" style="outline:2px solid #ffc400"><b>EN LA MESA: ${esc(s.actual.name)}</b><span>${s.actual.tipo} · ${s.actual.coins}${s.actual.esperando ? ' · esperando respuesta' : ''}</span></div>` : '') +
+    s.cola.map(e => `<div class="q"><span>${esc(e.name)}</span><span>${e.tipo === 'voto' ? e.coins : e.tipo}</span></div>`).join('') +
+    (s.enCola > s.cola.length ? `<small>+ ${s.enCola - s.cola.length} más</small>` : '') || '<small>Cola vacía.</small>';
+}
+new EventSource('/events').onmessage = m => { const e = JSON.parse(m.data); if (e.kind === 'hello' || e.kind === 'state') pintar(e.state); };
+</script>
+</body>
+</html>

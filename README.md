@@ -1,0 +1,66 @@
+# Mesa electoral
+
+Simulador de presidente de mesa electoral para TikTok LIVE, en 3D (Three.js) y en horizontal 16:9.
+Vista en primera persona con cuatro urnas: PP, VOX, PSOE y FRENTE AMPLIO.
+
+## Arrancar
+
+`iniciar.bat` (o `python server.py`) y abrir:
+
+- Juego: http://localhost:3230/
+- Panel de pruebas: http://localhost:3230/panel
+- Demo con público simulado: http://localhost:3230/?demo
+
+## Reglas
+
+| Regalo | Efecto |
+| --- | --- |
+| Cualquiera | Entra en la cola para votar. 1 moneda = 1 voto. Si regala más mientras espera, se suma. |
+| Super GG | **Ciberataque**: el ordenador sale hackeado y un partido al azar gana o pierde 50 votos. |
+| Money Gun | **Pucherazo**: soborna al presidente y elige de qué urna se quitan 150 votos. |
+| Galaxy | **Atraco**: elige una urna y se la lleva. 60 s para que alguien llame a la policía. |
+| Giraffe | **Policía**: si hay un atraco en marcha, detienen al ladrón y la urna vuelve con sus votos. Sin atraco, vota como un regalo normal. |
+
+- La cola se ordena por monedas (más monedas, antes); a igualdad, por llegada.
+- En la mesa: el presidente pide el DNI (foto de perfil y nombre), pregunta y empieza un reloj de 20 s.
+  El espectador contesta en el chat con el partido: `pp`, `vox`, `psoe`, `frente amplio` (también `frente`).
+- Al llegar el reloj a cero **no pasa solo**: espera a «Siguiente». Con `?auto` en la dirección pasa solo.
+- Mientras una urna está robada no se puede votar ni actuar sobre ella. Si nadie llama a la policía,
+  vuelve una urna vacía y ese partido empieza de cero.
+- Los regalos especiales no dan votos.
+
+## Controles del presidente
+
+| Acción | Tecla (ventana del juego activa) | Atajo global (`atajos.ahk`) | URL (Stream Deck) |
+| --- | --- | --- | --- |
+| Siguiente | `N`, `→` o espacio | Ctrl+Alt+Shift+S | `/do/siguiente` |
+| Conteo final | `C` (otra vez para cerrar) | Ctrl+Alt+Shift+C | `/do/conteo` |
+
+El conteo vacía las urnas una a una, muestra el ganador y deja todo a cero. Quien estaba en la mesa vuelve a la cola.
+Si en ese momento hay una urna robada, cuenta como perdida.
+
+## Interactive / TikFinity
+
+Dos acciones WebHook (POST, JSON) a `/webhook`, en los eventos Chat y Gift (mínimo 1 moneda):
+
+```
+{"event":"comment","username":"{username}","nickname":"{nickname}","imgprofile":"{imgprofile}","comment":"{comment}"}
+{"event":"gift","username":"{username}","nickname":"{nickname}","imgprofile":"{imgprofile}","coins":"{coins}","giftid":"{giftid}","giftname":"{giftname}"}
+```
+
+## Cómo está hecho
+
+- `server.py`: solo clasifica y reenvía eventos (SSE). Qué regalo hace qué está arriba, en `ESPECIALES`;
+  las palabras de cada partido, en `PARTIDOS`.
+- `juego.js`: escena, personajes y toda la partida. Votos, cola y atracos se guardan en el `localStorage`
+  del navegador, así que recargar la página o reiniciar el servidor no borra nada. `?nuevo` empieza de cero.
+  Cantidades (20 s, 60 s, 50, 150) en `CFG`, al principio.
+- Pruebas desde la consola: `mesa.regalo('Ana', 50)`, `mesa.regalo('X', 1000, 'atraco')`, `mesa.chat('Ana', 'psoe')`,
+  `mesa.cmd('conteo')`, `await mesa.avanzar(10)` (adelanta 10 s), `mesa.estado()`.
+- `regalos.json` es el catálogo de regalos (se regenera con `actualizar_regalos.py`).
+
+## Pendiente
+
+- No está desplegado ni conectado a Interactive todavía. TikTok LIVE Studio no acepta `localhost` como fuente:
+  o se captura la ventana de Chrome o se despliega en Render (`render.yaml` ya está preparado).
+- Abrir el juego en una sola ventana: cada ventana lleva su propia partida.
