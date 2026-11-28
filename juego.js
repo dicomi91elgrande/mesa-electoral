@@ -330,7 +330,7 @@ const URNA_Z = -1.45, MESA_Y = 0.785;
     g.fillStyle = '#fff'; g.fillRect(0, 0, w, h); g.fillStyle = '#12284a'; g.fillRect(0, 0, w, 64);
     g.fillStyle = '#ffc400'; g.fillRect(0, 64, w, 10);
     g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = '#fff'; g.font = '700 36px Arial'; g.fillText('ELECCIONES TIKTOK', w / 2, 34);
-    g.fillStyle = '#12284a'; g.font = '900 104px Arial'; g.fillText('COLEGIO ELECTORAL', w / 2, 160);
+    g.fillStyle = '#12284a'; textoAjustado(g, 'COLEGIO ELECTORAL', w / 2, 160, w - 90, 104, '900');
     g.font = '700 54px Arial'; g.fillText('MESA 1 · SECCIÓN 001', w / 2, 262);
   })), -1.3, 2.75, PUERTA.z + .01);
   en(box(3, 1.4, .08, '#5a4630'), -5, 1.95, PUERTA.z + .04); en(box(2.8, 1.2, .1, '#23463a'), -5, 1.95, PUERTA.z + .05);
