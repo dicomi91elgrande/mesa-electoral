@@ -1008,7 +1008,7 @@ function pintarPregunta() {
   const e = actual.e;
   $('p-quien').textContent = e.tipo === 'voto' ? `${e.name} · ${fmt(e.coins)} ${e.coins === 1 ? 'voto' : 'votos'}` : e.name;
   $('p-titulo').textContent = espera.titulo;
-  $('p-op').innerHTML = OPCIONES() + (e.tipo === 'voto' ? ' <span class="p" style="background:#f4f4f4;color:#222">EN BLANCO</span> <span class="p" style="background:#7a1010">NULO</span>' : '');
+  $('p-op').innerHTML = OPCIONES();          // «blanco» y «nulo» siguen valiendo en el chat, pero no se anuncian aquí
 }
 function esperarRespuesta(e, validar, titulo) {
   return new Promise(res => {
