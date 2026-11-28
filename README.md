@@ -71,5 +71,6 @@ Dos acciones WebHook (POST, JSON) a `/webhook`, en los eventos Chat y Gift (mín
 
 ## Pendiente
 
-- Crear en Interactive las dos acciones WebHook y probar en un directo.
+- Probar en un directo. En Interactive ya existe el perfil «electoral» con las acciones `Mesa chat` y `Mesa regalo`
+  (eventos Chat global y Gift mínimo 1 moneda) apuntando al webhook de Render.
 - Abrir el juego en una sola ventana: cada ventana lleva su propia partida.
