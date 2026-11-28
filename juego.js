@@ -36,33 +36,133 @@ function tween(dur, fn, ease = suave) {
   return new Promise(r => tweens.push({ t0: T, dur: Math.max(dur, 0.001), fn, ease, r }));
 }
 
-// ------------------------------------------------------------------ sonido (sintetizado)
-let ac = null;
+// ------------------------------------------------------------------ sonido y música (todo sintetizado, sin archivos)
+// Teclas: M = música sí/no · 0 = silencio total.   ?mudo arranca en silencio.
+const AJ = { musica: true, mudo: false, vMusica: .5, vEfectos: .9 };
+try { Object.assign(AJ, JSON.parse(localStorage.getItem('mesa-audio') || '{}')); } catch { /* ajustes ilegibles */ }
+if (CFG.mudo) AJ.mudo = true;
+let ac = null, master, busM, busS, rev, ruido;
 function audio() {
-  if (CFG.mudo) return;
-  try { ac = ac || new AudioContext(); if (ac.state === 'suspended') ac.resume(); } catch { /* sin audio */ }
+  if (ac) { if (ac.state === 'suspended') ac.resume(); return; }
+  try { ac = new AudioContext(); } catch { return; }
+  master = ac.createGain();
+  const comp = ac.createDynamicsCompressor(); comp.connect(master); master.connect(ac.destination);
+  busM = ac.createGain(); busS = ac.createGain(); busM.connect(comp); busS.connect(comp);
+  rev = ac.createConvolver();                                   // un poco de eco de sala
+  const n = Math.floor(ac.sampleRate * 1.3), imp = ac.createBuffer(2, n, ac.sampleRate);
+  for (let c = 0; c < 2; c++) { const d = imp.getChannelData(c); for (let k = 0; k < n; k++) d[k] = (Math.random() * 2 - 1) * Math.pow(1 - k / n, 2.8); }
+  rev.buffer = imp; const rg = ac.createGain(); rg.gain.value = .2; rev.connect(rg); rg.connect(comp);
+  ruido = ac.createBuffer(1, ac.sampleRate * 2, ac.sampleRate);
+  { const d = ruido.getChannelData(0); for (let k = 0; k < d.length; k++) d[k] = Math.random() * 2 - 1; }
+  const amb = ac.createBufferSource(), af = ac.createBiquadFilter(), ag = ac.createGain();   // rumor de sala
+  amb.buffer = ruido; amb.loop = true; af.type = 'lowpass'; af.frequency.value = 320; ag.gain.value = .03;
+  amb.connect(af); af.connect(ag); ag.connect(busS); amb.start();
+  volumen(); setInterval(planificar, 90);
+  ac.onstatechange = avisoSonido; avisoSonido();
+}
+function avisoSonido() { $('sonido').style.display = ac && ac.state === 'running' ? 'none' : ''; }
+function volumen() {
+  try { localStorage.setItem('mesa-audio', JSON.stringify(AJ)); } catch { /* sin almacenamiento */ }
+  if (!ac) return;
+  master.gain.value = AJ.mudo ? 0 : 1; busM.gain.value = AJ.musica ? AJ.vMusica * .55 : 0; busS.gain.value = AJ.vEfectos;
 }
 addEventListener('pointerdown', audio); addEventListener('keydown', audio);
-function nota(f, d = 0.12, tipo = 'sine', vol = 0.14, cuando = 0, f2 = 0) {
+
+// tono: una nota.  o = { tipo, vol, t (retardo), en (instante absoluto), f2, filtro, ataque, bus }
+function tono(f, d, o = {}) {
   if (!ac || ac.state !== 'running') return;
-  const o = ac.createOscillator(), g = ac.createGain(), t = ac.currentTime + cuando;
-  o.type = tipo; o.frequency.setValueAtTime(f, t);
-  if (f2) o.frequency.exponentialRampToValueAtTime(f2, t + d);
-  g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.001, t + d);
-  o.connect(g).connect(ac.destination); o.start(t); o.stop(t + d + 0.03);
+  const t = o.en ?? ac.currentTime + (o.t || 0), osc = ac.createOscillator(), g = ac.createGain();
+  osc.type = o.tipo || 'sine'; osc.frequency.setValueAtTime(f, t);
+  if (o.f2) osc.frequency.exponentialRampToValueAtTime(o.f2, t + d);
+  g.gain.setValueAtTime(.0001, t); g.gain.linearRampToValueAtTime(o.vol ?? .14, t + (o.ataque ?? .006)); g.gain.exponentialRampToValueAtTime(.0001, t + d);
+  osc.connect(g); let sal = g;
+  if (o.filtro) { const fl = ac.createBiquadFilter(); fl.type = 'lowpass'; fl.frequency.value = o.filtro; g.connect(fl); sal = fl; }
+  sal.connect(o.bus || busS); sal.connect(rev);
+  osc.start(t); osc.stop(t + d + .05);
+}
+// soplo: ruido filtrado (pasos, papel, platos, aplausos).  o = { tipo, f, f2, q, vol, t, en, ataque, bus }
+function soplo(d, o = {}) {
+  if (!ac || ac.state !== 'running') return;
+  const t = o.en ?? ac.currentTime + (o.t || 0), src = ac.createBufferSource(), fl = ac.createBiquadFilter(), g = ac.createGain();
+  src.buffer = ruido; src.loop = true;
+  fl.type = o.tipo || 'bandpass'; fl.frequency.setValueAtTime(o.f || 1500, t); fl.Q.value = o.q ?? 1;
+  if (o.f2) fl.frequency.exponentialRampToValueAtTime(o.f2, t + d);
+  g.gain.setValueAtTime(.0001, t); g.gain.linearRampToValueAtTime(o.vol ?? .08, t + (o.ataque ?? .004)); g.gain.exponentialRampToValueAtTime(.0001, t + d);
+  src.connect(fl); fl.connect(g); g.connect(o.bus || busS); if (!o.seco) g.connect(rev);
+  src.start(t, Math.random() * 1.5); src.stop(t + d + .05);
 }
 const sfx = {
-  voto() { nota(880, .1); nota(1320, .22, 'sine', .14, .09); },
-  dni() { nota(520, .06, 'triangle'); nota(700, .08, 'triangle', .12, .06); },
-  tic() { nota(1000, .03, 'square', .05); },
-  hack() { for (let i = 0; i < 10; i++) nota(200 + Math.random() * 1500, .07, 'sawtooth', .09, i * .07); },
-  alarma() { for (let i = 0; i < 4; i++) nota(900, .22, 'square', .1, i * .4, 500); },
-  sirena() { for (let i = 0; i < 4; i++) { nota(650, .3, 'sawtooth', .09, i * .6, 950); nota(950, .3, 'sawtooth', .09, i * .6 + .3, 650); } },
-  dinero() { nota(1500, .05, 'square', .08); nota(2000, .14, 'square', .08, .06); },
-  mal() { nota(300, .3, 'sawtooth', .12, 0, 120); },
-  bien() { [523, 659, 784].forEach((f, i) => nota(f, .16, 'triangle', .13, i * .11)); },
-  fanfarria() { [523, 523, 523, 698, 880, 784, 880, 1046].forEach((f, i) => nota(f, i === 7 ? .7 : .16, 'triangle', .15, i * .15)); },
+  voto() { tono(880, .12); tono(1320, .3, { t: .09 }); tono(1760, .45, { t: .18, vol: .07 }); },
+  sobre() { soplo(.13, { f: 2600, f2: 900, vol: .07 }); },
+  dni() { soplo(.06, { f: 3200, vol: .09 }); tono(700, .08, { tipo: 'triangle', t: .05, vol: .08 }); },
+  tic() { tono(1100, .05, { tipo: 'square', vol: .05 }); },
+  tictac() { tono(750, .03, { tipo: 'square', vol: .018 }); },
+  tiempo() { tono(220, .55, { tipo: 'sawtooth', vol: .1, f2: 185, filtro: 1200 }); tono(233, .55, { tipo: 'sawtooth', vol: .08, filtro: 1200 }); },
+  pop() { tono(480, .1, { f2: 920, vol: .07 }); },
+  moneda() { tono(1568, .08, { tipo: 'square', vol: .045 }); tono(2093, .3, { tipo: 'square', vol: .045, t: .07 }); },
+  paso(v = 1) { soplo(.07, { tipo: 'lowpass', f: 240, vol: .1 * v, seco: true }); },
+  hack() { for (let i = 0; i < 14; i++) tono(200 + Math.random() * 1800, .07, { tipo: 'sawtooth', vol: .07, t: i * .06 }); soplo(1.1, { f: 200, f2: 4000, vol: .05, q: 4 }); },
+  alarma() { for (let i = 0; i < 6; i++) tono(i % 2 ? 660 : 880, .22, { tipo: 'square', vol: .08, t: i * .22, filtro: 2500 }); },
+  sirena() { for (let i = 0; i < 4; i++) { tono(650, .32, { tipo: 'sawtooth', vol: .07, t: i * .64, f2: 980, filtro: 1800 }); tono(980, .32, { tipo: 'sawtooth', vol: .07, t: i * .64 + .32, f2: 650, filtro: 1800 }); } },
+  dinero() { soplo(.05, { tipo: 'highpass', f: 6000, vol: .07 }); tono(1319, .08, { tipo: 'square', vol: .06, t: .04 }); tono(1760, .1, { tipo: 'square', vol: .06, t: .12 }); tono(2637, .7, { vol: .07, t: .2 }); },
+  mal() { tono(300, .35, { tipo: 'sawtooth', vol: .1, f2: 120, filtro: 1400 }); },
+  triste() { [392, 370, 349].forEach((f, i) => tono(f, .34, { tipo: 'sawtooth', vol: .09, t: i * .36, filtro: 1100 })); tono(330, 1.1, { tipo: 'sawtooth', vol: .09, t: 1.08, f2: 300, filtro: 1100 }); },
+  bien() { [523, 659, 784, 1047].forEach((f, i) => tono(f, .22, { tipo: 'triangle', vol: .11, t: i * .1 })); },
+  fanfarria() {
+    [523, 523, 523, 698, 880, 784, 880, 1047].forEach((f, i) => {
+      tono(f, i === 7 ? 1.1 : .17, { tipo: 'sawtooth', vol: .09, t: i * .16, filtro: 2600 });
+      tono(f * 1.26, i === 7 ? 1.1 : .17, { tipo: 'triangle', vol: .06, t: i * .16 });
+    });
+    soplo(.9, { tipo: 'highpass', f: 5000, vol: .07, t: 1.12 });
+  },
+  aplauso(d = 5) { for (let i = 0; i < d * 45; i++) { const t = Math.random() * d; soplo(.035, { f: 1400 + Math.random() * 2600, vol: (.015 + Math.random() * .03) * (1 - t / d * .6), t, q: .8 }); } },
+  redoble(d = 2) { const n = Math.floor(d * 24); for (let i = 0; i < n; i++) soplo(.045, { f: 950, vol: .025 + i / n * .05, t: i / 24, q: 1.5 }); soplo(.7, { tipo: 'highpass', f: 5200, vol: .08, t: d }); tono(110, .3, { f2: 50, vol: .2, t: d }); },
 };
+
+// música de fondo: bossa tranquila, y más tensa mientras hay una urna robada
+const MUS = { i: 0, sig: 0, mel: [] };
+const HZ = n => 440 * 2 ** ((n - 69) / 12);
+const PROG = {
+  calma: [[48, [60, 64, 67, 71]], [45, [57, 60, 64, 67]], [50, [57, 60, 65, 69]], [43, [55, 59, 62, 65]]],
+  tension: [[45, [57, 60, 64]], [41, [57, 60, 65]], [50, [57, 62, 65]], [40, [56, 59, 64]]],
+};
+const ESCALA = [67, 69, 72, 74, 76, 79, 81, 84];
+function nuevaMelodia() {
+  let k = 2 + Math.floor(Math.random() * 3);
+  MUS.mel = Array.from({ length: 64 }, (_, i) => {
+    const fuerte = i % 4 === 0, r = Math.random();
+    if (r > (fuerte ? .6 : i % 2 === 0 ? .28 : .08)) return null;
+    k = clamp(k + Math.floor(Math.random() * 5) - 2, 0, ESCALA.length - 1);
+    return ESCALA[k];
+  });
+}
+function planificar() {
+  if (!ac || ac.state !== 'running' || !AJ.musica || AJ.mudo) { MUS.sig = 0; return; }
+  const modo = robos.some(r => !r.resuelto) ? 'tension' : 'calma';
+  const s = 60 / (modo === 'tension' ? 132 : 100) / 4;
+  if (MUS.sig < ac.currentTime) MUS.sig = ac.currentTime + .06;
+  while (MUS.sig < ac.currentTime + .35) { paso16(MUS.i, MUS.sig, modo, s); MUS.i = (MUS.i + 1) % 64; MUS.sig += s; }
+}
+function paso16(i, t, modo, s) {
+  if (i === 0 || !MUS.mel.length) nuevaMelodia();
+  const st = i & 15, [bajo, acorde] = PROG[modo][i >> 4], v = fase === 'conteo' ? .45 : 1, M = { bus: busM, en: t };
+  if (modo === 'calma') {
+    if (st === 0 || st === 8) tono(HZ(bajo), s * 5, { ...M, tipo: 'triangle', vol: .2 * v, filtro: 500 });
+    if (st === 6 || st === 14) tono(HZ(bajo + 7), s * 2, { ...M, tipo: 'triangle', vol: .15 * v, filtro: 500 });
+    if ([0, 3, 6, 10, 12].includes(st)) for (const n of acorde) tono(HZ(n), s * 3.2, { ...M, tipo: 'triangle', vol: .04 * v, filtro: 1700, ataque: .012 });
+    if (st % 2 === 0) soplo(.03, { ...M, tipo: 'highpass', f: 7500, vol: (st % 4 === 2 ? .035 : .018) * v, seco: true });
+    if (st === 0 || st === 8 || st === 11) tono(105, .13, { ...M, f2: 46, vol: .2 * v });
+    if (st === 4 || st === 12 || st === 15) soplo(.045, { ...M, f: 1900, vol: .045 * v, q: 3 });
+    const n = MUS.mel[i]; if (n) tono(HZ(n), s * 2.6, { ...M, vol: .05 * v, ataque: .02 });
+  } else {
+    if (st % 2 === 0) tono(HZ(bajo), s * 1.6, { ...M, tipo: 'sawtooth', vol: .13 * v, filtro: 320 });
+    if (st === 0 || st === 6 || st === 12) for (const n of acorde) tono(HZ(n), s * 2.4, { ...M, tipo: 'sawtooth', vol: .03 * v, filtro: 950 });
+    soplo(.025, { ...M, tipo: 'highpass', f: 8000, vol: (st % 2 ? .012 : .03) * v, seco: true });
+    if (st % 4 === 0) tono(110, .13, { ...M, f2: 46, vol: .24 * v });
+    if (st === 4 || st === 12) soplo(.09, { ...M, f: 1300, vol: .09 * v, q: 1.2 });
+    if (st % 4 === 2) tono(HZ(st % 8 === 2 ? 81 : 80), s * 1.5, { ...M, vol: .035 * v });
+  }
+}
 
 // ------------------------------------------------------------------ escena
 const canvas = $('c'), marco = $('marco'), capa = $('capa');
@@ -433,6 +533,9 @@ function animarPersonas(dt) {
     const cierra = ((T + u.fase0) % u.cada) < .12 ? .12 : 1;
     for (const o of u.ojos) o.scale.y = cierra;
     if (u.mov) u.fase += dt * u.vel * 3.6;
+    const pie = Math.sin(u.fase) > 0;
+    if (u.mov && pie !== u.pie && !manual) sfx.paso(clamp(1.35 + p.position.z / 7, .12, 1));
+    u.pie = pie;
     const sw = u.mov ? Math.sin(u.fase) * .6 : 0, k = 1 - Math.exp(-dt * 12);
     u.piernas[0].rotation.x += (sw - u.piernas[0].rotation.x) * k;
     u.piernas[1].rotation.x += (-sw - u.piernas[1].rotation.x) * k;
@@ -661,7 +764,7 @@ function pintarHud() {
     const q = espera.fin - T, s = Math.max(0, Math.ceil(q)), txt = q <= 0 ? '¡TIEMPO!' : String(s);
     r.classList.add('on'); r.classList.toggle('poco', q <= 5); r.classList.toggle('fin', q <= 0);
     r.style.setProperty('--p', clamp(q / CFG.decidir * 100, 0, 100) + '%');
-    if (txt !== relojVisto) { relojVisto = txt; $('reloj-n').textContent = txt; if (q > 0 && q <= 5) sfx.tic(); }
+    if (txt !== relojVisto) { relojVisto = txt; $('reloj-n').textContent = txt; if (q <= 0) sfx.tiempo(); else if (q <= 5) sfx.tic(); else sfx.tictac(); }
   } else if (relojVisto !== '') { relojVisto = ''; r.classList.remove('on'); }
   // avisos de atraco
   const act = robos.filter(x => !x.resuelto), firma = act.map(x => x.party + Math.ceil(x.fin - T)).join();
@@ -707,7 +810,7 @@ function volar(desde, hasta, dur, arco, color = '#fffef2') {
 async function meterSobres(p, u, n) {
   const mano = new THREE.Vector3(p.position.x, 1.3, p.position.z + .45), ranura = new THREE.Vector3(u.x, MESA_Y + .47, URNA_Z);
   const todos = [];
-  for (let i = 0; i < n; i++) { todos.push(volar(mano, ranura, .45, .3)); await sleep(.07); }
+  for (let i = 0; i < n; i++) { todos.push(volar(mano, ranura, .45, .3)); sfx.sobre(); await sleep(.07); }
   await Promise.all(todos);
 }
 function sacarPapeletas(u, n, lejos = 1.2) {
@@ -840,7 +943,7 @@ async function atracoFallido(robo, rapido = false) {
   const u = urnas[robo.party];
   votos[robo.party] = 0; reponerUrna(u, true);
   robos = robos.filter(r => r !== robo); guardar();
-  toast(`⌛ Nadie llamó a la policía: ${etq(robo.party)} empieza de cero con una urna vacía`, 'rojo'); sfx.mal();
+  toast(`⌛ Nadie llamó a la policía: ${etq(robo.party)} empieza de cero con una urna vacía`, 'rojo'); sfx.triste();
   const arriba = u.casa.clone(); arriba.y += 1.6;
   await tween(rapido ? .3 : .7, k => { u.g.position.lerpVectors(arriba, u.casa, k * k); }, lin);
   u.g.position.copy(u.casa);
@@ -900,11 +1003,11 @@ async function conteo() {
     const u = urnas[p.id], fila = $('fila-' + p.id), v = final[p.id];
     camFoco = { x: u.x, y: 1.25, z: URNA_Z, hasta: T + 3 };
     await abrirTapa(u);
-    if (v > 0) sacarPapeletas(u, clamp(4 + Math.floor(Math.log2(v + 1)) * 2, 4, 26), 1.6);
+    if (v > 0) { sacarPapeletas(u, clamp(4 + Math.floor(Math.log2(v + 1)) * 2, 4, 26), 1.6); sfx.redoble(1.9); }
     let ult = -1;
     await tween(v > 0 ? 2 : .4, k => {
       const n = Math.round(v * k);
-      if (n !== ult) { ult = n; fila.children[2].textContent = fmt(n); if (n % 3 === 0) sfx.tic(); }
+      if (n !== ult) { ult = n; fila.children[2].textContent = fmt(n); }
       fila.children[1].firstChild.style.width = (v * k / max * 100) + '%';
       votos[p.id] = v - n;
     }, lin);
@@ -920,7 +1023,7 @@ async function conteo() {
     $('fila-' + orden[0].id).classList.add('gana');
     g.innerHTML = `🏆 GANA <span style="color:${orden[0].color};-webkit-text-stroke:.12vh #fff">${orden[0].nombre}</span>` +
       `<small>${fmt(final[orden[0].id])} votos · ${fmt(final[orden[0].id] - final[orden[1].id])} de ventaja sobre ${orden[1].nombre}</small>`;
-    sfx.fanfarria(); confeti(orden[0].color);
+    sfx.fanfarria(); sfx.aplauso(6); confeti(orden[0].color);
   }
   g.classList.add('on');
   decir('Escrutinio terminado. Las urnas quedan vacías.', 5);
@@ -961,6 +1064,7 @@ function onGift(g) {
     cola.push({ uid: g.uid, name: g.name || g.uid, img: g.img || '', coins: coins || 500, tipo, n: ++nSeq });
     toast(tipo === 'atraco' ? `🔫 <b>${esc(g.name)}</b> prepara un atraco…` : `💰 <b>${esc(g.name)}</b> viene con un maletín sospechoso…`, tipo === 'atraco' ? 'rojo' : 'verde', 4);
   }
+  if (coins >= 500) sfx.moneda(); else sfx.pop();
   ordenar(); pintarCola(); guardar();
 }
 function onChat(c) {
@@ -988,6 +1092,8 @@ addEventListener('keydown', ev => {
   const k = ev.key.toLowerCase();
   if (k === 'n' || k === 'arrowright' || k === ' ') { ev.preventDefault(); onCmd('siguiente'); }
   if (k === 'c') onCmd('conteo');
+  if (k === 'm') { AJ.musica = !AJ.musica; volumen(); toast(AJ.musica ? '🎵 Música activada' : '🎵 Música desactivada', '', 2); }
+  if (k === '0') { AJ.mudo = !AJ.mudo; volumen(); toast(AJ.mudo ? '🔇 Silencio total' : '🔊 Sonido activado', '', 2); }
 });
 
 function conectar() {
@@ -1105,6 +1211,7 @@ window.mesa = {
   regalo: (name, coins = 1, tipo = 'voto', img = '') => onGift({ uid: String(name).toLowerCase().replace(/\s+/g, ''), name, img, coins, tipo }),
   chat: (name, party) => onChat({ uid: String(name).toLowerCase().replace(/\s+/g, ''), party }),
   cmd: onCmd,
+  audio: () => ({ estado: ac && ac.state, ajustes: { ...AJ }, compas: MUS.i }),
   async avanzar(seg = 1) {
     manual = true;
     const mc = new MessageChannel();
@@ -1126,3 +1233,4 @@ cargar(); ordenar(); pintarCola(); pintarLeyenda();
 if (CFG.demo) demo(); else conectar();
 director();
 requestAnimationFrame(cuadro);
+audio();          // si el navegador lo permite sin clic, el sonido arranca ya

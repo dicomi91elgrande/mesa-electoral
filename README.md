@@ -49,6 +49,9 @@ Cada `git push` redepliega; los votos no se pierden porque viven en el navegador
 
 Cámara: arrastra con el ratón para girar la vista, rueda para acercar o alejar y doble clic para volver al centro.
 
+Sonido: música de fondo y efectos sintetizados (sin archivos). `M` = música sí/no, `0` = silencio total; `?mudo` arranca en silencio.
+El navegador solo deja sonar tras un clic en la página: hay un aviso en pantalla hasta entonces.
+
 El conteo vacía las urnas una a una, muestra el ganador y deja todo a cero. Quien estaba en la mesa vuelve a la cola.
 Si en ese momento hay una urna robada, cuenta como perdida.
 

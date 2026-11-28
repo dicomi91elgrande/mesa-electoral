@@ -91,6 +91,7 @@
   #leyenda { position: absolute; left: 0; right: 0; bottom: 0; height: calc(6.8 * var(--u)); display: flex; align-items: center; justify-content: center; gap: calc(3 * var(--u)); background: rgba(10,16,28,.9); font-size: calc(2 * var(--u)); border-top: calc(.3 * var(--u)) solid #ffc400; }
   #leyenda div { display: flex; align-items: center; gap: calc(.8 * var(--u)); } #leyenda img { height: calc(5 * var(--u)); } #leyenda b { color: #ffe36e; }
 
+  #sonido { position: absolute; right: calc(2 * var(--u)); bottom: calc(8.5 * var(--u)); font-size: calc(2 * var(--u)); font-weight: 700; background: rgba(10,16,28,.9); border: 1px solid #ffc400; border-radius: calc(1 * var(--u)); padding: calc(.8 * var(--u)) calc(1.4 * var(--u)); animation: parpadeo 1.4s infinite; }
   #flash { position: absolute; inset: 0; background: #f00; opacity: 0; }
   #flash.on { animation: flash 1.6s; } @keyframes flash { 0%, 40%, 80% { opacity: .38; } 20%, 60%, 100% { opacity: 0; } }
   #flash.poli { animation: poli 3.2s; } @keyframes poli { 0%, 25%, 50%, 75% { opacity: .3; background: #1247ff; } 12%, 37%, 62%, 87% { opacity: .3; background: #ff1a1a; } 100% { opacity: 0; } }
@@ -138,6 +139,7 @@
     <div id="reloj"><span id="reloj-n"></span></div>
     <div id="sub"></div>
     <div id="escrutinio"><h2>📊 ESCRUTINIO</h2><div id="filas"></div><div id="ganador"></div></div>
+    <div id="sonido">🔇 Haz clic en el juego para activar el sonido</div>
     <div id="leyenda"></div>
     <div id="confetis"></div>
   </div>
