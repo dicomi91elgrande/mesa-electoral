@@ -240,6 +240,24 @@ function manoPlana(piel, lado) {
   en(pulgar, -lado * .058, -.002, -.012, g);
   return g;
 }
+// Pistola para la mano de un personaje: el cañón apunta hacia -Y (donde apuntan los dedos) y la empuñadura baja hacia -Z.
+function pistola() {
+  const g = new THREE.Group(), ACERO = { metalness: .85, roughness: .32 }, GOMA = { roughness: .95 };
+  const emp = box(.036, .058, .12, '#16161a', GOMA); emp.rotation.x = .22; en(emp, 0, .004, -.035, g);          // empuñadura
+  for (const z of [-.005, -.03, -.055, -.08]) en(box(.039, .05, .006, '#2a2a30', GOMA), 0, .004 + z * .22, z, g).rotation.x = .22;   // estrías
+  en(box(.03, .035, .012, '#101014', ACERO), 0, .016, -.098, g);                                                // base del cargador
+  en(box(.032, .215, .03, '#2b2d33', ACERO), 0, -.085, .036, g);                                                // armazón
+  en(box(.036, .225, .034, '#aab0bb', ACERO), 0, -.082, .066, g);                                               // corredera
+  for (let k = 0; k < 5; k++) en(box(.038, .005, .03, '#7d838e', ACERO), 0, .008 - k * .011, .066, g);          // estrías de la corredera
+  en(box(.037, .03, .012, '#191a1e', ACERO), 0, -.08, .072, g);                                                 // ventana de expulsión
+  const boca = new THREE.Mesh(new THREE.CylinderGeometry(.011, .011, .012, 16), mat('#7a7d86', ACERO)); en(boca, 0, -.199, .066, g);
+  en(new THREE.Mesh(new THREE.CylinderGeometry(.0065, .0065, .014, 12), mat('#050505')), 0, -.2, .066, g);       // ánima
+  const guarda = new THREE.Mesh(new THREE.TorusGeometry(.021, .0045, 8, 20), mat('#2b2d33', ACERO)); guarda.rotation.y = Math.PI / 2; en(guarda, 0, -.05, .004, g);
+  const gatillo = box(.008, .008, .026, '#111', ACERO); gatillo.rotation.x = -.35; en(gatillo, 0, -.046, .006, g);
+  en(box(.006, .012, .01, '#111'), 0, -.185, .088, g); en(box(.02, .01, .01, '#111'), 0, .02, .088, g);          // punto de mira y alza
+  en(box(.012, .02, .02, '#191a1e', ACERO), 0, .034, .058, g);                                                  // martillo
+  return g;
+}
 function mano(piel) {
   const g = new THREE.Group(), M = { roughness: .6 };
   en(box(.036, .085, .078, piel, M), 0, -.012, 0, g);
@@ -492,7 +510,7 @@ const personas = new Set();
 function crearPersona(tipo = 'votante') {
   const g = new THREE.Group();
   const u = g.userData = {
-    piernas: [], rodillas: [], brazos: [], codos: [], codo: [null, null], pose: [null, null], ojos: [], cabeza: null,
+    piernas: [], rodillas: [], brazos: [], codos: [], codo: [null, null], abre: [null, null], pose: [null, null], ojos: [], cabeza: null,
     fase: Math.random() * 6, fase0: Math.random() * 9, mov: false, vel: 2, rot: 0, alto: 1, cada: 2.5 + Math.random() * 3, salto: 0, destino: null,
   };
   const P1 = { roughness: .62 }, T1 = { roughness: .92 }, voto = tipo === 'votante';
@@ -610,9 +628,9 @@ function crearPersona(tipo = 'votante') {
   }
   if (tipo === 'ladron') {
     const gorro = new THREE.Mesh(new THREE.SphereGeometry(.18, 20, 12, 0, Math.PI * 2, 0, Math.PI * .5), mat('#24242a', T1)); gorro.scale.y = 1.2; H(gorro, 0, 1.73, 0);
-    en(box(.05, .13, .24, '#3b3b40', { metalness: .7, roughness: .35 }), 0, -.4, .1, u.codos[1]);
+    en(pistola(), 0, -.31, 0, u.codos[1]).scale.setScalar(1.3);
     en(box(.3, .34, .12, '#2b2b31', T1), 0, 1.2, -.19, g);                                                         // mochila para el botín
-    u.pose[1] = -1.45; u.codo[1] = -.08;
+    u.pose[1] = -1.25; u.codo[1] = -.2; u.abre[1] = .3;          // apunta al frente, algo de lado para que se vea el arma
   }
   if (tipo === 'corrupto') {
     H(box(.27, .055, .05, '#050505', { roughness: .1, metalness: .4 }), 0, 1.715, .15);
@@ -679,7 +697,7 @@ function animarPersonas(dt) {
       u.rodillas[i].rotation.x += (dobla - u.rodillas[i].rotation.x) * k;
       const codo = u.codo[i] ?? (u.pose[i] != null ? -.45 : u.mov ? -.55 : -.14);
       u.codos[i].rotation.x += (codo - u.codos[i].rotation.x) * k;
-      u.brazos[i].rotation.z = (i ? 1 : -1) * (u.mov ? .06 : .09);                                  // brazos algo separados del cuerpo
+      u.brazos[i].rotation.z = u.abre[i] ?? (i ? 1 : -1) * (u.mov ? .06 : .09);                                  // brazos algo separados del cuerpo
     }
     if (u.cabeza) {                                           // la cabeza mira alrededor mientras espera
       const mira = u.mov ? 0 : Math.sin(T * .45 + u.fase0 * 3) * .38;
@@ -1077,7 +1095,7 @@ async function turnoAtraco(e, p) {
   await mover(p, u.x, -2.25, 3.4); await girar(p, 0);
   const a = u.g.position.clone(), b = new THREE.Vector3(u.x, 1.02, -1.92);
   await tween(.45, k => { u.g.position.lerpVectors(a, b, k); u.g.position.y += Math.sin(Math.PI * k) * .25; });
-  p.attach(u.g); p.userData.pose = [-1.1, -1.1];
+  p.attach(u.g); p.userData.pose = [-1.1, -1.1]; p.userData.abre = [null, null]; p.userData.codo = [-.4, -.4];
   u.robada = true;
   const robo = { party: r, e, fin: T + CFG.atraco, resuelto: false };
   robos.push(robo); guardar(); sfx.alarma();
@@ -1110,7 +1128,7 @@ async function llamarPolicia(robo, g) {
   toast(`🚓 <b>${esc(g.name)}</b> ha llamado a la policía. ¡Detenido ${esc(robo.e.name)}!`, 'azul', 8);
   await robo.salida;
   const poli = crearPersona('policia'), ladron = crearPersona('ladron');
-  ladron.userData.pose = [.5, .5];
+  ladron.userData.pose = [.5, .5]; ladron.userData.abre = [null, null]; ladron.userData.codo = [.0, .0];     // detenido: manos a la espalda
   poli.position.set(PUERTA.x + 1.2, 0, PUERTA.z - 2); ladron.position.set(PUERTA.x + 1.6, 0, PUERTA.z - 2.6);
   scene.add(poli, ladron);
   etiquetar(poli, '🚓 POLICÍA', 'poli'); etiquetar(ladron, '⛓️ ' + robo.e.name, 'malo');
