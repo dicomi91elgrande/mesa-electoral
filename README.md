@@ -46,6 +46,8 @@ Cada `git push` redepliega; los votos no se pierden porque viven en el navegador
 | Siguiente | `N`, `→` o espacio | Ctrl+Alt+Shift+S | `/do/siguiente` |
 | Conteo final | `C` (otra vez para cerrar) | Ctrl+Alt+Shift+C | `/do/conteo` |
 
+Cámara: arrastra con el ratón para girar la vista, rueda para acercar o alejar y doble clic para volver al centro.
+
 El conteo vacía las urnas una a una, muestra el ganador y deja todo a cero. Quien estaba en la mesa vuelve a la cola.
 Si en ese momento hay una urna robada, cuenta como perdida.
 

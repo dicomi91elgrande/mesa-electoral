@@ -167,6 +167,7 @@ const URNA_Z = -1.45, MESA_Y = 0.785;
   }), true);
   en(salida, PUERTA.x, 2.72, PUERTA.z + .02);
 
+  en(box(16, 3.8, .2, '#efe6cf'), 0, 1.9, 3.1); en(box(16, 1.05, .22, '#6f9b82'), 0, .525, 3.09);   // pared a la espalda del presidente
   // paredes laterales y ventanas
   for (const s of [-1, 1]) {
     en(box(.2, 3.8, 16, '#efe6cf'), s * 7.1, 1.9, -5);
@@ -910,6 +911,27 @@ async function director() {
   }
 }
 
+// ------------------------------------------------------------------ cámara con el ratón
+// Arrastrar = girar la vista · rueda = zoom · doble clic = volver al centro
+const EJE_Y = new THREE.Vector3(0, 1, 0);
+const vista = { yaw: 0, pitch: 0, oyaw: 0, opitch: 0, fov: 52, arrastre: null };
+canvas.style.cursor = 'grab';
+canvas.addEventListener('pointerdown', ev => {
+  if (ev.button !== 0) return;
+  vista.arrastre = { x: ev.clientX, y: ev.clientY, yaw: vista.oyaw, pitch: vista.opitch };
+  canvas.setPointerCapture(ev.pointerId); canvas.style.cursor = 'grabbing';
+});
+canvas.addEventListener('pointermove', ev => {
+  const a = vista.arrastre; if (!a) return;
+  const k = THREE.MathUtils.degToRad(camera.fov) / H;          // arrastrar mueve la escena con el cursor
+  vista.oyaw = clamp(a.yaw + (ev.clientX - a.x) * k, -1.35, 1.35);
+  vista.opitch = clamp(a.pitch + (ev.clientY - a.y) * k, -.75, .6);
+});
+const soltar = () => { vista.arrastre = null; canvas.style.cursor = 'grab'; };
+canvas.addEventListener('pointerup', soltar); canvas.addEventListener('pointercancel', soltar);
+canvas.addEventListener('dblclick', () => { vista.oyaw = vista.opitch = 0; vista.fov = 52; });
+canvas.addEventListener('wheel', ev => { ev.preventDefault(); vista.fov = clamp(vista.fov + Math.sign(ev.deltaY) * 4, 24, 70); }, { passive: false });
+
 let pantallaT = 0;
 function paso(dt) {
   T += dt;
@@ -933,6 +955,11 @@ function paso(dt) {
   mira.x += (ox - mira.x) * k; mira.y += (oy - mira.y) * k; mira.z += (oz - mira.z) * k;
   camera.position.set(CAM.x + Math.sin(T * .7) * .012, CAM.y + Math.sin(T * 1.1) * .008, CAM.z);
   camera.lookAt(mira);
+  // vista libre con el ratón, sumada a la mirada automática
+  vista.yaw += (vista.oyaw - vista.yaw) * (1 - Math.exp(-dt * 14));
+  vista.pitch += (vista.opitch - vista.pitch) * (1 - Math.exp(-dt * 14));
+  camera.rotateOnWorldAxis(EJE_Y, vista.yaw); camera.rotateX(vista.pitch);
+  if (Math.abs(camera.fov - vista.fov) > .01) { camera.fov += (vista.fov - camera.fov) * (1 - Math.exp(-dt * 10)); camera.updateProjectionMatrix(); }
   if (T >= pantallaT) { pantallaT = T + (T < hackHasta ? .09 : .6); pintarPantalla(); }
 }
 function dibujar() { camera.updateMatrixWorld(); pintarHud(); renderer.render(scene, camera); }
