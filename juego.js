@@ -424,8 +424,9 @@ const URNA_Z = -1.45, MESA_Y = 0.785;
     g.fillStyle = '#fdfdf8'; g.fillRect(0, 0, w, h); g.fillStyle = '#12284a'; g.font = '800 18px Arial'; g.fillText('CENSO ELECTORAL', 12, 24);
     g.fillStyle = '#9aa'; for (let y = 42; y < h - 8; y += 14) g.fillRect(12, y, 160 + (y * 37 % 70), 5);
   }));
-  censo.rotation.x = -Math.PI / 2; en(censo, -0.15, MESA_Y + .004, -1.06);
-  const boli = box(.012, .012, .16, '#1b3fa8'); boli.rotation.y = .5; en(boli, .2, MESA_Y + .01, -1.05);
+  censo.rotation.x = -Math.PI / 2; en(censo, -0.15, MESA_Y + .009, -1.06);
+  Object.assign(censo.material, { polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 });   // evita el parpadeo contra la mesa
+  const boli = box(.012, .012, .16, '#1b3fa8'); boli.rotation.y = .5; en(boli, .2, MESA_Y + .017, -1.05);
   { const torso = capsula(.2, .35, '#27344f', { roughness: .9 }); torso.scale.set(1.35, 1, .8); en(torso, -0.15, 1.02, 1.02); }
   for (const s of [-1, 1]) {
     // brazo completo: hombro -> codo -> muñeca, para que no se vea cortado al mirar hacia abajo
@@ -458,7 +459,7 @@ PARTIDOS.forEach((pt, i) => {
   const g = new THREE.Group();
   const casa = new THREE.Vector3(URNA_X[i], MESA_Y, URNA_Z);
   g.position.copy(casa); scene.add(g);
-  en(sombraBlob(.95, .8, .6), 0, .004, 0, g);
+  { const sb = sombraBlob(.95, .8, .6); Object.assign(sb.material, { polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }); en(sb, 0, .005, 0, g); }
   en(box(.48, .02, .38, pt.color), 0, .01, 0, g);
   const geo = new THREE.BoxGeometry(.46, .42, .36);
   const cristal = new THREE.Mesh(geo, new THREE.MeshPhysicalMaterial({ color: '#eaf7ff', transparent: true, opacity: .2, roughness: .04, metalness: 0, clearcoat: 1, clearcoatRoughness: .03, envMapIntensity: 2.2, depthWrite: false }));
