@@ -1,5 +1,7 @@
 // MESA ELECTORAL - juego (Three.js). La partida vive aquí y se guarda en localStorage.
 import * as THREE from 'three';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 
 const Q = new URLSearchParams(location.search);
 const PARTIDOS = [
@@ -75,9 +77,14 @@ try {
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = 1.05;
+renderer.toneMappingExposure = .7;
 const scene = new THREE.Scene();
 scene.background = new THREE.Color('#5d6470');
+{ // luz ambiente con reflejos (da brillo a suelo, cristal y madera)
+  const pmrem = new THREE.PMREMGenerator(renderer);
+  scene.environment = pmrem.fromScene(new RoomEnvironment(), .04).texture;
+  pmrem.dispose();
+}
 const camera = new THREE.PerspectiveCamera(52, 16 / 9, 0.1, 60);
 const CAM = new THREE.Vector3(-0.15, 1.74, 0.95);
 const MIRA = new THREE.Vector3(-0.15, 1.12, -2.2);
@@ -98,9 +105,17 @@ function mat(color, extra) {
   return mats.get(color);
 }
 function box(w, h, d, color, extra) {
-  const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat(color, extra));
+  const menor = Math.min(w, h, d);
+  const geo = menor < .035 ? new THREE.BoxGeometry(w, h, d) : new RoundedBoxGeometry(w, h, d, 3, Math.min(.025, menor * .3));
+  const m = new THREE.Mesh(geo, mat(color, extra));
   m.castShadow = m.receiveShadow = true;
   return m;
+}
+function capsula(r, l, color, extra) {
+  const m = new THREE.Mesh(new THREE.CapsuleGeometry(r, l, 6, 16), mat(color, extra)); m.castShadow = true; return m;
+}
+function esfera(r, color, extra) {
+  const m = new THREE.Mesh(new THREE.SphereGeometry(r, 24, 18), mat(color, extra)); m.castShadow = true; return m;
 }
 function en(obj, x, y, z, padre = scene) { obj.position.set(x, y, z); padre.add(obj); return obj; }
 function lienzo(w, h, pintar) {
@@ -118,13 +133,31 @@ function textoAjustado(g, txt, x, y, maxW, px, peso = '800') {
   g.fillText(txt, x, y);
 }
 
+// madera con veta, pintada a mano
+function madera(base, veta, rep = 1) {
+  const t = lienzo(512, 512, (g, w, h) => {
+    g.fillStyle = base; g.fillRect(0, 0, w, h);
+    for (let i = 0; i < 90; i++) {
+      g.strokeStyle = veta; g.globalAlpha = .08 + Math.random() * .22; g.lineWidth = 1 + Math.random() * 3;
+      const y = Math.random() * h, a = 6 + Math.random() * 10;
+      g.beginPath(); g.moveTo(0, y);
+      for (let x = 0; x <= w; x += 32) g.lineTo(x, y + Math.sin(x / 70 + i) * a);
+      g.stroke();
+    }
+    g.globalAlpha = 1;
+  });
+  t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(rep, rep); return t;
+}
+const MADERA = { map: madera('#b9895a', '#6e4a28'), roughness: .55 };
+const MADERA_OSC = { map: madera('#8a623c', '#4a2f18'), roughness: .6 };
+
 // luces
-scene.add(new THREE.HemisphereLight(0xffffff, 0x9a9488, 1.25));
-const sol = new THREE.DirectionalLight(0xfff1dc, 1.7);
+scene.add(new THREE.HemisphereLight(0xfff8ee, 0x8f8878, .3));
+const sol = new THREE.DirectionalLight(0xffe9c8, 2.6);
 sol.position.set(-5, 8, 3); sol.castShadow = true;
 sol.shadow.mapSize.set(2048, 2048);
 Object.assign(sol.shadow.camera, { left: -9, right: 9, top: 9, bottom: -9, near: 1, far: 26 });
-sol.shadow.bias = -0.0004;
+sol.shadow.bias = -0.0004; sol.shadow.normalBias = .02;
 scene.add(sol); sol.target.position.set(0, 0, -5); scene.add(sol.target);
 
 const PUERTA = { x: 3.2, z: -9.2 };
@@ -134,12 +167,15 @@ const URNA_Z = -1.45, MESA_Y = 0.785;
 (function sala() {
   // suelo de baldosas
   const suelo = new THREE.Mesh(new THREE.PlaneGeometry(16, 16), new THREE.MeshStandardMaterial({
-    roughness: .6,
+    roughness: .28, metalness: 0, envMapIntensity: .9,
     map: (() => {
-      const t = lienzo(256, 256, (g) => {
-        g.fillStyle = '#c9b89a'; g.fillRect(0, 0, 256, 256);
-        g.fillStyle = '#b9a686'; g.fillRect(0, 0, 128, 128); g.fillRect(128, 128, 128, 128);
-        g.strokeStyle = 'rgba(0,0,0,.18)'; g.lineWidth = 3; g.strokeRect(0, 0, 128, 128); g.strokeRect(128, 128, 128, 128); g.strokeRect(0, 0, 256, 256);
+      const t = lienzo(512, 512, (g) => {
+        for (let i = 0; i < 4; i++) {
+          const x = (i % 2) * 256, y = (i >> 1) * 256;
+          g.fillStyle = (i === 0 || i === 3) ? '#cdbb9c' : '#bca988'; g.fillRect(x, y, 256, 256);
+          for (let k = 0; k < 260; k++) { g.fillStyle = `rgba(${Math.random() < .5 ? '255,255,255' : '60,40,20'},${Math.random() * .07})`; g.fillRect(x + Math.random() * 256, y + Math.random() * 256, 2 + Math.random() * 14, 2 + Math.random() * 14); }
+          g.strokeStyle = 'rgba(70,55,40,.55)'; g.lineWidth = 4; g.strokeRect(x, y, 256, 256);
+        }
       });
       t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(10, 10); return t;
     })(),
@@ -159,7 +195,7 @@ const URNA_Z = -1.45, MESA_Y = 0.785;
   en(box(.1, 2.4, .26, '#5b4028'), PUERTA.x - .72, 1.2, PUERTA.z - .1);
   en(box(.1, 2.4, .26, '#5b4028'), PUERTA.x + .72, 1.2, PUERTA.z - .1);
   en(box(1.54, .1, .26, '#5b4028'), PUERTA.x, 2.4, PUERTA.z - .1);
-  const hoja = box(1.3, 2.3, .06, '#7a5533'); hoja.rotation.y = 1.25; en(hoja, PUERTA.x + .95, 1.15, PUERTA.z + .62);
+  const hoja = box(1.3, 2.3, .06, '#ffffff', MADERA_OSC); hoja.rotation.y = 1.25; en(hoja, PUERTA.x + .95, 1.15, PUERTA.z + .62);
   en(box(16, 3.8, .2, '#8f97a3'), 0, 1.9, -12.5);            // pasillo tras la puerta
   const salida = cartel(.9, .28, lienzo(256, 80, (g, w, h) => {
     g.fillStyle = '#0a8f3c'; g.fillRect(0, 0, w, h); g.fillStyle = '#fff'; g.textAlign = 'center'; g.textBaseline = 'middle';
@@ -192,17 +228,40 @@ const URNA_Z = -1.45, MESA_Y = 0.785;
   en(box(1.3, 2.1, .06, '#e8e8e8'), 0, 1.05, -.6, cab); en(box(.06, 2.1, 1.2, '#e8e8e8'), -.65, 1.05, 0, cab); en(box(.06, 2.1, 1.2, '#e8e8e8'), .65, 1.05, 0, cab);
   en(box(1.22, 1.5, .03, '#5f7fa8'), 0, 1.3, .58, cab);
   // mesa de papeletas
-  en(box(1.8, .06, .8, '#b88a5a'), 5.6, .78, -5.2); en(box(1.7, .74, .7, '#9c7248'), 5.6, .38, -5.2);
+  en(box(1.8, .06, .8, '#ffffff', MADERA), 5.6, .78, -5.2); en(box(1.7, .74, .7, '#ffffff', MADERA_OSC), 5.6, .38, -5.2);
   PARTIDOS.forEach((p, i) => en(box(.3, .1 + i * .02, .42, '#fafafa'), 4.95 + i * .43, .86, -5.2));
   PARTIDOS.forEach((p, i) => en(box(.3, .012, .1, p.color), 4.95 + i * .43, .92 + i * .01, -5.05));
   // banco y planta
-  en(box(2.2, .08, .45, '#8a6842'), -5.6, .45, -2.6); en(box(2.2, .4, .06, '#8a6842'), -5.6, .25, -2.6);
+  en(box(2.2, .08, .45, '#ffffff', MADERA_OSC), -5.6, .45, -2.6); en(box(2.2, .4, .06, '#ffffff', MADERA_OSC), -5.6, .25, -2.6);
   en(box(.45, .5, .45, '#a5552f'), 5.9, .25, -8.3);
-  const hojas = new THREE.Mesh(new THREE.SphereGeometry(.55, 10, 8), mat('#2f7d3b')); hojas.castShadow = true; en(hojas, 5.9, 1.05, -8.3);
+  for (const [dx, dy, dz, r] of [[0, 1.0, 0, .42], [.25, 1.25, .1, .3], [-.22, 1.3, -.08, .3], [.02, 1.55, 0, .26]]) en(esfera(r, '#2f7d3b', { roughness: .9 }), 5.9 + dx, dy, -8.3 + dz);
+
+  // manchas de sol de las ventanas en el suelo
+  for (const z of [-2.5, -5.5]) {
+    const luz = new THREE.Mesh(new THREE.PlaneGeometry(3.4, 1.9), new THREE.MeshBasicMaterial({ color: '#fff2c4', transparent: true, opacity: .2, blending: THREE.AdditiveBlending, depthWrite: false }));
+    luz.rotation.x = -Math.PI / 2; luz.rotation.z = .12; en(luz, -4.3, .012, z + .5);
+  }
+  // rodapié, reloj y postes
+  en(box(16, .12, .04, '#5a7d69'), 0, 1.09, PUERTA.z + .02);
+  const reloj = new THREE.Mesh(new THREE.CylinderGeometry(.3, .3, .05, 32), mat('#f7f7f2')); reloj.rotation.x = Math.PI / 2; en(reloj, 1.6, 2.85, PUERTA.z + .03);
+  en(new THREE.Mesh(new THREE.TorusGeometry(.3, .025, 10, 36), mat('#1d2536', { roughness: .3 })), 1.6, 2.85, PUERTA.z + .055);
+  const aguja = box(.02, .2, .01, '#111'); aguja.rotation.z = -.9; en(aguja, 1.67, 2.9, PUERTA.z + .065); en(box(.02, .14, .01, '#111'), 1.6, 2.92, PUERTA.z + .065);
+  const LATON = { metalness: .9, roughness: .25 };
+  for (const z of [-4.4, -6.4, -8.4]) {
+    const poste = new THREE.Mesh(new THREE.CylinderGeometry(.03, .03, .95, 14), mat('#c9a227', LATON)); poste.castShadow = true; en(poste, 4.5, .475, z);
+    const pie = new THREE.Mesh(new THREE.CylinderGeometry(.17, .19, .04, 20), mat('#c9a227', LATON)); pie.castShadow = true; en(pie, 4.5, .02, z);
+    en(esfera(.05, '#c9a227', LATON), 4.5, .97, z);
+    if (z > -8) en(box(.04, .06, 2, '#a3182a'), 4.5, .88, z - 1);
+  }
+  // sobre la mesa: tacos de papeletas, sello y botella
+  en(box(.2, .05, .14, '#fbfbf5'), .75, MESA_Y + .025, -1.05).rotation.y = .2; en(box(.2, .04, .14, '#fbfbf5'), 1.0, MESA_Y + .02, -1.02).rotation.y = -.15;
+  const sello = new THREE.Mesh(new THREE.CylinderGeometry(.03, .04, .09, 14), mat('#3a2a1c')); sello.castShadow = true; en(sello, -.6, MESA_Y + .045, -1.03);
+  en(new THREE.Mesh(new THREE.CylinderGeometry(.035, .035, .2, 16), new THREE.MeshPhysicalMaterial({ color: '#bfe6ff', transparent: true, opacity: .45, roughness: .05, clearcoat: 1, envMapIntensity: 2 })), 1.55, MESA_Y + .1, -1.15);
+  en(new THREE.Mesh(new THREE.CylinderGeometry(.02, .02, .03, 12), mat('#2f6fd0')), 1.55, MESA_Y + .215, -1.15);
 
   // mesa del presidente
-  en(box(4.0, .06, 1.0, '#b88a5a'), -0.2, MESA_Y - .03, -1.4);
-  en(box(4.0, .72, .05, '#9c7248'), -0.2, .38, -1.88);
+  en(box(4.0, .06, 1.0, '#ffffff', { ...MADERA, map: madera('#b9895a', '#6e4a28', 2) }), -0.2, MESA_Y - .03, -1.4);
+  en(box(4.0, .72, .05, '#ffffff', MADERA_OSC), -0.2, .38, -1.88);
   en(cartel(1.5, .34, lienzo(512, 116, (g, w, h) => {
     g.fillStyle = '#12284a'; g.fillRect(0, 0, w, h); g.fillStyle = '#ffc400'; g.fillRect(0, h - 10, w, 10);
     g.fillStyle = '#fff'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = '800 54px Arial'; g.fillText('MESA ELECTORAL', w / 2, h / 2 - 4);
@@ -215,8 +274,8 @@ const URNA_Z = -1.45, MESA_Y = 0.785;
   censo.rotation.x = -Math.PI / 2; en(censo, -0.15, MESA_Y + .004, -1.06);
   const boli = box(.012, .012, .16, '#1b3fa8'); boli.rotation.y = .5; en(boli, .2, MESA_Y + .01, -1.05);
   for (const s of [-1, 1]) {
-    const manga = box(.11, .1, .8, '#27344f'); manga.rotation.set(-.12, -s * .16, 0); en(manga, -0.15 + s * .5, .9, -.55);
-    en(box(.12, .07, .2, '#e0ac7e'), -0.15 + s * .42, .83, -1.0);
+    const manga = capsula(.055, .7, '#27344f'); manga.rotation.set(Math.PI / 2 - .12, 0, s * .16); en(manga, -0.15 + s * .5, .9, -.55);
+    const mano = esfera(.062, '#e0ac7e', { roughness: .6 }); mano.scale.set(1, .55, 1.45); en(mano, -0.15 + s * .42, .825, -1.0);
   }
 })();
 
@@ -241,9 +300,9 @@ PARTIDOS.forEach((pt, i) => {
   g.position.copy(casa); scene.add(g);
   en(box(.48, .02, .38, pt.color), 0, .01, 0, g);
   const geo = new THREE.BoxGeometry(.46, .42, .36);
-  const cristal = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ color: '#e4f5ff', transparent: true, opacity: .24, roughness: .1, depthWrite: false }));
+  const cristal = new THREE.Mesh(geo, new THREE.MeshPhysicalMaterial({ color: '#eaf7ff', transparent: true, opacity: .2, roughness: .04, metalness: 0, clearcoat: 1, clearcoatRoughness: .03, envMapIntensity: 2.2, depthWrite: false }));
   cristal.renderOrder = 2; en(cristal, 0, .22, 0, g);
-  en(new THREE.LineSegments(new THREE.EdgesGeometry(geo), new THREE.LineBasicMaterial({ color: '#52636f' })), 0, .22, 0, g);
+  en(new THREE.LineSegments(new THREE.EdgesGeometry(geo), new THREE.LineBasicMaterial({ color: '#9fb4c2' })), 0, .22, 0, g);
   const papel = box(.42, 1, .32, '#fbfbf5'); papel.castShadow = false; en(papel, 0, .02, 0, g);
   const tex = lienzo(512, 150, (c, w, h) => {
     c.fillStyle = pt.color; c.fillRect(0, 0, w, h); c.fillStyle = '#fff'; c.textAlign = 'center'; c.textBaseline = 'middle';
@@ -271,47 +330,67 @@ const personas = new Set();
 function crearPersona(tipo = 'votante') {
   const g = new THREE.Group();
   const u = g.userData = { piernas: [], brazos: [], pose: [null, null], fase: Math.random() * 6, mov: false, vel: 2, rot: 0, alto: 1 };
-  let piel = pick(PIEL), camisa = pick(ROPA), pant = pick(PANT);
-  if (tipo === 'ladron') camisa = pant = '#17171b';
-  if (tipo === 'corrupto') camisa = pant = '#1d2536';
-  if (tipo === 'policia') { camisa = '#1c3a7a'; pant = '#142447'; }
+  const P1 = { roughness: .62 }, T1 = { roughness: .92 };
+  let piel = pick(PIEL), camisa = pick(ROPA), pant = pick(PANT), manga = Math.random() < .5;
+  if (tipo === 'ladron') { camisa = pant = '#17171b'; manga = true; }
+  if (tipo === 'corrupto') { camisa = pant = '#1d2536'; manga = true; }
+  if (tipo === 'policia') { camisa = '#1c3a7a'; pant = '#142447'; manga = true; }
   const ancho = tipo === 'votante' ? .9 + Math.random() * .25 : 1.05;
+  const hombro = .2 * ancho + .075;
   for (const s of [-1, 1]) {
-    const piv = new THREE.Group(); en(piv, s * .11, .86, 0, g);
-    en(box(.17, .86, .2, pant), 0, -.43, 0, piv); en(box(.18, .08, .28, '#1c1c1c'), 0, -.82, .04, piv);
+    const piv = new THREE.Group(); en(piv, s * .1, .88, 0, g);
+    en(capsula(.085, .62, pant, T1), 0, -.4, 0, piv);
+    en(box(.16, .1, .29, tipo === 'votante' ? pick(['#1c1c1c', '#f0f0f0', '#5a3a22', '#2a3d66']) : '#111'), 0, -.83, .05, piv);
     u.piernas.push(piv);
-    const br = new THREE.Group(); en(br, s * (.24 * ancho + .07), 1.44, 0, g);
-    en(box(.13, .56, .14, camisa), 0, -.26, 0, br); en(box(.11, .12, .12, piel), 0, -.6, 0, br);
+    const br = new THREE.Group(); en(br, s * hombro, 1.44, 0, g);
+    en(capsula(.062, .2, camisa, T1), 0, -.14, 0, br);
+    en(capsula(.055, .2, manga ? camisa : piel, manga ? T1 : P1), 0, -.4, 0, br);
+    en(esfera(.062, piel, P1), 0, -.6, 0, br);
     u.brazos.push(br);
   }
-  en(box(.48 * ancho, .62, .27, camisa), 0, 1.16, 0, g);
-  en(box(.12, .08, .12, piel), 0, 1.49, 0, g);
-  const cabeza = new THREE.Mesh(new THREE.SphereGeometry(.165, 20, 16), mat(tipo === 'ladron' ? '#17171b' : piel));
-  cabeza.castShadow = true; en(cabeza, 0, 1.64, 0, g);
-  for (const s of [-1, 1]) en(new THREE.Mesh(new THREE.SphereGeometry(.022, 8, 8), mat('#161616')), s * .06, 1.665, .155, g);
+  const torso = capsula(.19, .34, camisa, T1); torso.scale.set(ancho * 1.12, 1, .8); en(torso, 0, 1.17, 0, g);
+  const cadera = capsula(.17, .1, pant, T1); cadera.scale.set(ancho * 1.1, 1, .82); en(cadera, 0, .9, 0, g);
+  en(new THREE.Mesh(new THREE.CylinderGeometry(.055, .06, .12, 14), mat(piel, P1)), 0, 1.53, 0, g);
+  const oscuro = tipo === 'ladron';
+  const cabeza = esfera(.17, oscuro ? '#17171b' : piel, oscuro ? T1 : P1); cabeza.scale.set(1, 1.12, 1.03); en(cabeza, 0, 1.69, 0, g);
+  if (oscuro) en(box(.25, .06, .05, piel), 0, 1.71, .135, g);
+  else {
+    for (const s of [-1, 1]) en(esfera(.035, piel, P1), s * .168, 1.69, 0, g);
+    en(esfera(.026, piel, P1), 0, 1.665, .172, g);
+    const boca = new THREE.Mesh(new THREE.TorusGeometry(.036, .007, 6, 14, Math.PI), mat('#7a3b33')); boca.rotation.z = Math.PI; en(boca, 0, 1.625, .158, g);
+  }
+  if (tipo !== 'corrupto') for (const s of [-1, 1]) {
+    const ojo = esfera(.033, '#ffffff', { roughness: .25 }); ojo.scale.z = .55; en(ojo, s * .063, 1.715, .142, g);
+    en(esfera(.017, '#1a1a1a', { roughness: .2 }), s * .063, 1.715, .159, g);
+    if (!oscuro) en(box(.055, .012, .015, '#2a1a10'), s * .063, 1.762, .152, g).rotation.z = -s * .12;
+  }
   if (tipo === 'votante' || tipo === 'corrupto') {
-    const largo = tipo === 'votante' && Math.random() < .45;
-    const pelo = new THREE.Mesh(new THREE.SphereGeometry(.177, 18, 12, 0, Math.PI * 2, 0, Math.PI * (largo ? .62 : .5)), mat(pick(PELO)));
-    pelo.rotation.x = largo ? -.55 : -.3; pelo.castShadow = true; en(pelo, 0, 1.655, -.005, g);
+    const color = tipo === 'corrupto' ? '#15110e' : pick(PELO), largo = tipo === 'votante' && Math.random() < .45;
+    const pelo = new THREE.Mesh(new THREE.SphereGeometry(.183, 24, 14, 0, Math.PI * 2, 0, Math.PI * .52), mat(color, { roughness: .75 }));
+    pelo.scale.set(1, 1.14, 1.04); pelo.rotation.x = -.32; en(pelo, 0, 1.7, -.006, g);
+    if (largo) { const melena = esfera(.185, color, { roughness: .75 }); melena.scale.set(1.02, 1.45, .7); en(melena, 0, 1.58, -.085, g); }
   }
   if (tipo === 'ladron') {
-    en(box(.24, .055, .05, piel), 0, 1.665, .13, g);
-    en(box(.05, .13, .24, '#3b3b40'), 0, -.7, .1, u.brazos[1]);
+    const gorro = new THREE.Mesh(new THREE.SphereGeometry(.18, 20, 12, 0, Math.PI * 2, 0, Math.PI * .5), mat('#24242a', T1)); gorro.scale.y = 1.2; en(gorro, 0, 1.73, 0, g);
+    en(box(.05, .13, .24, '#3b3b40', { metalness: .7, roughness: .35 }), 0, -.7, .1, u.brazos[1]);
     u.pose[1] = -1.45;
   }
   if (tipo === 'corrupto') {
-    en(box(.26, .05, .05, '#050505'), 0, 1.668, .145, g);
-    en(box(.12, .5, .02, '#f2f2f2'), 0, 1.2, .137, g); en(box(.05, .42, .02, '#b3131b'), 0, 1.2, .15, g);
-    en(box(.34, .26, .09, '#4a2f1b'), 0, -.8, 0, u.brazos[0]);
-    en(box(.09, .04, .18, '#3fae4c'), 0, -.69, .03, u.brazos[1]);
+    en(box(.27, .055, .05, '#050505', { roughness: .1, metalness: .4 }), 0, 1.715, .15, g);
+    en(box(.11, .34, .02, '#f2f2f2'), 0, 1.25, .148, g); en(box(.045, .3, .02, '#b3131b'), 0, 1.24, .16, g);
+    en(box(.36, .27, .09, '#4a2f1b', { roughness: .45 }), 0, -.8, 0, u.brazos[0]);
+    en(box(.09, .045, .18, '#3fae4c'), 0, -.69, .03, u.brazos[1]);
   }
   if (tipo === 'policia') {
-    const gorra = new THREE.Mesh(new THREE.CylinderGeometry(.175, .18, .09, 18), mat('#142447')); gorra.castShadow = true; en(gorra, 0, 1.8, 0, g);
-    en(box(.26, .02, .14, '#0c1630'), 0, 1.76, .16, g); en(box(.06, .06, .02, '#ffc400'), .12, 1.32, .14, g);
-    en(box(.5, .05, .28, '#0c1630'), 0, .88, 0, g);
+    const gorra = new THREE.Mesh(new THREE.CylinderGeometry(.19, .175, .09, 24), mat('#142447', T1)); en(gorra, 0, 1.86, 0, g);
+    en(box(.24, .02, .13, '#0c1630', { roughness: .2 }), 0, 1.825, .17, g);
+    en(box(.06, .06, .02, '#ffc400', { metalness: .8, roughness: .3 }), 0, 1.87, .185, g);
+    en(box(.06, .07, .02, '#ffc400', { metalness: .8, roughness: .3 }), .1, 1.34, .15, g);
+    en(box(.44, .06, .32, '#0c1630'), 0, .93, 0, g);
   }
   u.alto = tipo === 'votante' ? .92 + Math.random() * .13 : 1.02;
   g.scale.setScalar(u.alto);
+  g.traverse(o => { if (o.isMesh) o.castShadow = true; });
   personas.add(g);
   return g;
 }
@@ -361,12 +440,12 @@ function poner(el, s) {
 }
 function etiquetar(p, texto, clase = '') {
   const el = document.createElement('div'); el.className = 'nick ' + clase; el.textContent = texto; capa.appendChild(el);
-  const e = { el, obj: p, dy: 1.9 * p.userData.alto }; etiquetas.add(e); return e;
+  const e = { el, obj: p, dy: 2.0 * p.userData.alto }; etiquetas.add(e); return e;
 }
 function bocadillo(p, html, dur = 2.2) {
   for (const e of [...etiquetas]) if (e.obj === p && e.boc) { e.el.remove(); etiquetas.delete(e); }
   const el = document.createElement('div'); el.className = 'bocadillo'; el.innerHTML = html; capa.appendChild(el);
-  const e = { el, obj: p, dy: 2.18 * p.userData.alto, boc: true }; etiquetas.add(e);
+  const e = { el, obj: p, dy: 2.28 * p.userData.alto, boc: true }; etiquetas.add(e);
   sleep(dur).then(() => { el.remove(); etiquetas.delete(e); });
 }
 function flota(texto, x, y, z, color = '#fff') {
