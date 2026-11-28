@@ -395,7 +395,7 @@ const URNA_Z = -1.45, MESA_Y = 0.785;
     luz.rotation.x = -Math.PI / 2; luz.rotation.z = .12; en(luz, -4.3, .012, z + .5);
   }
   // rodapié, reloj y postes
-  en(box(16, .12, .04, '#5a7d69'), 0, 1.09, PUERTA.z + .02);
+  for (const [x0, x1] of [[-8, PUERTA.x - .77], [PUERTA.x + .77, 8]]) en(box(x1 - x0, .12, .04, '#5a7d69'), (x0 + x1) / 2, 1.09, PUERTA.z + .02);   // moldura, cortada en el hueco de la puerta
   const reloj = new THREE.Mesh(new THREE.CylinderGeometry(.3, .3, .05, 32), mat('#f7f7f2')); reloj.rotation.x = Math.PI / 2; en(reloj, 1.6, 2.85, PUERTA.z + .03);
   en(new THREE.Mesh(new THREE.TorusGeometry(.3, .025, 10, 36), mat('#1d2536', { roughness: .3 })), 1.6, 2.85, PUERTA.z + .055);
   const aguja = box(.02, .2, .01, '#111'); aguja.rotation.z = -.9; en(aguja, 1.67, 2.9, PUERTA.z + .065); en(box(.02, .14, .01, '#111'), 1.6, 2.92, PUERTA.z + .065);
