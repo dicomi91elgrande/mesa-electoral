@@ -10,6 +10,9 @@ Desplegado en Render (repo `dicomi91elgrande/mesa-electoral`, rama main, auto-de
 - Juego: https://mesa-electoral-r0ck.onrender.com/
 - Panel: https://mesa-electoral-r0ck.onrender.com/panel
 - WebHook: https://mesa-electoral-r0ck.onrender.com/webhook
+- Widget de la cola (fuente aparte, fondo transparente): https://mesa-electoral-r0ck.onrender.com/cola
+  Opciones: `?n=5` cuántos siguientes, `?horizontal` en tira, `?sinahora` sin quien vota ahora, `?fondo` fondo oscuro.
+  Necesita que el juego esté abierto: es el juego quien le manda la cola.
 
 Cada `git push` redepliega; los votos no se pierden porque viven en el navegador del juego.
 

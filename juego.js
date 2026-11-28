@@ -850,8 +850,8 @@ function volcar() {
         action: 'state',
         state: {
           votos, blancos, nulos, fase, enCola: cola.length,
-          actual: actual ? { name: actual.e.name, tipo: actual.e.tipo, coins: actual.e.coins, esperando: !!espera } : null,
-          cola: cola.slice(0, 15).map(e => ({ name: e.name, coins: e.coins, tipo: e.tipo })),
+          actual: actual ? { name: actual.e.name, img: actual.e.img, tipo: actual.e.tipo, coins: actual.e.coins, esperando: !!espera } : null,
+          cola: cola.slice(0, 15).map(e => ({ name: e.name, img: e.img, coins: e.coins, tipo: e.tipo, gratis: !!e.gratis })),
           robos: robos.filter(r => !r.resuelto).map(r => ({ party: r.party, name: r.e.name, queda: Math.ceil(r.fin - T) })),
         },
       }),
@@ -1373,7 +1373,7 @@ function conectar() {
   const es = new EventSource(`/events?boot=${encodeURIComponent(sse.boot)}&since=${sse.last}`);
   es.onmessage = m => {
     let e; try { e = JSON.parse(m.data); } catch { return; }
-    if (e.kind === 'hello') { if (e.boot !== sse.boot) { sse.boot = e.boot; sse.last = 0; guardar(); } return; }
+    if (e.kind === 'hello') { if (e.boot !== sse.boot) { sse.boot = e.boot; sse.last = 0; guardar(); } estadoPend = true; return; }   // al (re)conectar reenvía el estado para el panel y el widget de la cola
     if (e.id) { if (e.id <= sse.last) return; sse.last = e.id; guardarPend = true; }
     if (e.kind === 'gift') onGift(e); else if (e.kind === 'chat') onChat(e); else if (e.kind === 'join') onJoin(e); else if (e.kind === 'cmd') onCmd(e.cmd);
   };

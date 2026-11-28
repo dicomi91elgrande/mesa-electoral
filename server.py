@@ -6,6 +6,7 @@ MESA ELECTORAL - simulador de presidente de mesa para TikTok LIVE.
 
 - Juego (16:9, ventana a capturar): /
 - Panel de pruebas y control:       /panel
+- Widget de la cola (fuente aparte): /cola
 - WebHook de Interactive:           /webhook   (POST JSON)
 - Quien comenta «yo» entra a votar gratis con 1 voto (detrás de los regalos).
 - Atajos (GET):                     /do/siguiente  /do/conteo
@@ -53,6 +54,7 @@ FILES = {
     '/': ('index.html', 'text/html; charset=utf-8'),
     '/index.html': ('index.html', 'text/html; charset=utf-8'),
     '/panel': ('panel.html', 'text/html; charset=utf-8'),
+    '/cola': ('cola.html', 'text/html; charset=utf-8'),
     '/juego.js': ('juego.js', 'text/javascript; charset=utf-8'),
 }
 

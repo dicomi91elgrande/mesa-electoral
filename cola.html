@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Mesa electoral · cola</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<!--
+  Widget de la cola de votación para añadir como fuente (enlace) en TikTok LIVE Studio / OBS. Fondo transparente.
+  Opciones en la dirección:
+    ?n=5          cuántos de los siguientes se muestran (por defecto 5)
+    ?horizontal   en una tira horizontal en vez de lista
+    ?sinahora     no muestra a quien está votando ahora
+    ?fondo        fondo oscuro en vez de transparente (para verlo en el navegador)
+-->
+<style>
+  * { box-sizing: border-box; }
+  html, body { margin: 0; background: transparent; overflow: hidden; font-family: "Segoe UI", system-ui, sans-serif; color: #fff; }
+  body.fondo { background: #1b2230; }
+  #w { --u: 1vw; padding: calc(1.5 * var(--u)); display: flex; flex-direction: column; gap: calc(1.4 * var(--u)); }
+  h1 { margin: 0; font-size: calc(5.6 * var(--u)); letter-spacing: .06em; display: flex; justify-content: space-between; align-items: center; background: rgba(10,16,28,.9); border-left: calc(1.4 * var(--u)) solid #ffc400; border-radius: calc(1.4 * var(--u)); padding: calc(1.6 * var(--u)) calc(3 * var(--u)); }
+  h1 i { font-style: normal; background: #ffc400; color: #10151f; border-radius: calc(3 * var(--u)); padding: 0 calc(2.4 * var(--u)); font-size: calc(5 * var(--u)); }
+  #lista { display: flex; flex-direction: column; gap: calc(1.2 * var(--u)); }
+  .f { display: flex; align-items: center; gap: calc(2.4 * var(--u)); background: rgba(10,16,28,.86); border-radius: calc(2 * var(--u)); padding: calc(1.4 * var(--u)) calc(2.6 * var(--u)) calc(1.4 * var(--u)) calc(1.6 * var(--u)); font-size: calc(5.2 * var(--u)); }
+  .f .pos { width: calc(7 * var(--u)); text-align: center; font-weight: 900; color: #ffc400; flex: none; }
+  .f img { width: calc(11 * var(--u)); height: calc(11 * var(--u)); border-radius: 50%; object-fit: cover; flex: none; border: calc(.5 * var(--u)) solid rgba(255,255,255,.8); background: #555; }
+  .f .txt { flex: 1; min-width: 0; display: flex; align-items: center; gap: calc(2 * var(--u)); }
+  .f b { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .f span { font-weight: 800; color: #ffd75a; white-space: nowrap; font-variant-numeric: tabular-nums; }
+  .f.ahora { background: linear-gradient(90deg, #b98900, #e0a800); color: #10151f; }
+  .f.ahora span, .f.ahora .pos { color: #10151f; } .f.ahora img { border-color: #10151f; }
+  .f.ahora .pos { font-size: calc(2.7 * var(--u)); letter-spacing: .03em; width: calc(15 * var(--u)); }
+  .f.t-pucherazo:not(.ahora) { background: rgba(28,110,52,.92); } .f.t-atraco:not(.ahora) { background: rgba(160,24,24,.94); }
+  .mas, .vacia { text-align: center; font-size: calc(4 * var(--u)); background: rgba(10,16,28,.8); border-radius: calc(1.6 * var(--u)); padding: calc(1.4 * var(--u)); }
+  .vacia b { color: #ffd75a; }
+  /* tira horizontal */
+  .h #w { --u: .4vw; } .h #lista { flex-direction: row; } .h .f { flex: 1; min-width: 0; gap: calc(1.6 * var(--u)); padding: calc(1.4 * var(--u)) calc(1.8 * var(--u)); } .h h1 { display: none; } .h .mas { display: none; }
+  .h .f .txt { flex-direction: column; align-items: flex-start; gap: 0; } .h .f b { width: 100%; flex: none; font-size: calc(4.6 * var(--u)); } .h .f span { font-size: calc(4 * var(--u)); }
+  .h .f .pos { width: auto; font-size: calc(5 * var(--u)); } .h .f.ahora .pos { display: none; } .h .f.ahora b::before { content: '▶ '; }
+</style>
+</head>
+<body>
+<div id="w"><h1><span>🗳️ COLA PARA VOTAR</span><i id="n">0</i></h1><div id="lista"></div></div>
+<script>
+const Q = new URLSearchParams(location.search), N = Math.max(1, Math.min(15, +Q.get('n') || 5));
+if (Q.has('horizontal')) document.body.classList.add('h');
+if (Q.has('fondo')) document.body.classList.add('fondo');
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const fmt = n => Math.round(n).toLocaleString('es-ES');
+const iniciales = {};
+function inicial(nombre) {
+  const l = (String(nombre || '?').replace(/[^\p{L}\p{N}]/gu, '')[0] || '?').toUpperCase();
+  if (!iniciales[l]) {
+    const c = document.createElement('canvas'); c.width = c.height = 128; const g = c.getContext('2d');
+    g.fillStyle = `hsl(${l.charCodeAt(0) * 47 % 360} 55% 45%)`; g.fillRect(0, 0, 128, 128);
+    g.fillStyle = '#fff'; g.font = '800 76px Arial'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(l, 64, 70);
+    iniciales[l] = c.toDataURL();
+  }
+  return iniciales[l];
+}
+function foto(img) {
+  const url = img.dataset.u, nombre = img.dataset.n; let paso = 0;
+  img.referrerPolicy = 'no-referrer';
+  img.onerror = () => { paso++; if (paso === 1 && url) img.src = '/avatar?u=' + encodeURIComponent(url); else { img.onerror = null; img.src = inicial(nombre); } };
+  img.src = url || inicial(nombre);
+}
+const votos = e => e.tipo === 'voto' ? fmt(e.coins) + (e.coins === 1 ? ' voto' : ' votos') : e.tipo === 'atraco' ? '🔫 ATRACO' : '💰 PUCHERAZO';
+let firma = '';
+function pintar(s) {
+  if (!s) return;
+  const f = JSON.stringify([s.actual, s.cola, s.enCola]);
+  if (f === firma) return; firma = f;
+  const fila = (e, pos, ahora) => `<div class="f t-${e.tipo}${ahora ? ' ahora' : ''}"><div class="pos">${pos}</div><img data-u="${esc(e.img || '')}" data-n="${esc(e.name)}" alt=""><div class="txt"><b>${esc(e.name)}</b><span>${votos(e)}</span></div></div>`;
+  let h = '';
+  if (s.actual && !Q.has('sinahora')) h += fila(s.actual, 'VOTANDO', true);
+  h += s.cola.slice(0, N).map((e, i) => fila(e, i + 1)).join('');
+  if (s.enCola > N) h += `<div class="mas">+ ${s.enCola - N} más esperando</div>`;
+  if (!h) h = '<div class="vacia">Nadie en la cola · escribe <b>yo</b> o envía un regalo</div>';
+  $('lista').innerHTML = h; $('n').textContent = s.enCola + (s.actual ? 1 : 0);
+  for (const img of $('lista').querySelectorAll('img')) foto(img);
+}
+new EventSource('/events').onmessage = m => { let e; try { e = JSON.parse(m.data); } catch { return; } if (e.kind === 'hello' || e.kind === 'state') pintar(e.state); };
+</script>
+</body>
+</html>
