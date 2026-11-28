@@ -46,6 +46,7 @@ PARTIDOS = [
     ('vox', r'\bvox\b'),
     ('psoe', r'\bpsoe\b|socialista'),
     ('fa', r'frente\s*amplio|\bfrente\b|\bamplio\b|\bfa\b'),
+    ('blanco', r'\bblanco\b'),          # voto en blanco: solo se cuenta en el ordenador
 ]
 
 FILES = {

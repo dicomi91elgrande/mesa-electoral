@@ -785,6 +785,7 @@ let robos = [];           // [{party, e, fin, resuelto, salida}]
 let fase = 'mesa';        // mesa | conteo | resultados
 let pedirConteo = false, cerrarResultados = null, nSeq = 0;
 let hackHasta = 0, camFoco = null;
+let blancos = 0;                  // votos en blanco: solo se ven en el ordenador de la mesa
 let gratisUsados = new Set();     // quién ha gastado ya su voto gratis en estas elecciones
 let especiales = {};
 const sse = { boot: '', last: 0 };
@@ -827,7 +828,7 @@ function volcar() {
     const pend = actual && !actual.cerrado ? [actual.e, ...cola] : cola;
     try {
       localStorage.setItem(CLAVE, JSON.stringify({
-        votos, cola: pend.slice(0, 300), nSeq, boot: sse.boot, last: sse.last, gratis: [...gratisUsados].slice(-3000),
+        votos, blancos, cola: pend.slice(0, 300), nSeq, boot: sse.boot, last: sse.last, gratis: [...gratisUsados].slice(-3000),
         robos: robos.filter(r => !r.resuelto).map(r => ({ party: r.party, e: r.e, queda: Math.max(1, r.fin - T) })),
       }));
     } catch { /* almacenamiento lleno o bloqueado */ }
@@ -839,7 +840,7 @@ function volcar() {
       body: JSON.stringify({
         action: 'state',
         state: {
-          votos, fase, enCola: cola.length,
+          votos, blancos, fase, enCola: cola.length,
           actual: actual ? { name: actual.e.name, tipo: actual.e.tipo, coins: actual.e.coins, esperando: !!espera } : null,
           cola: cola.slice(0, 15).map(e => ({ name: e.name, coins: e.coins, tipo: e.tipo })),
           robos: robos.filter(r => !r.resuelto).map(r => ({ party: r.party, name: r.e.name, queda: Math.ceil(r.fin - T) })),
@@ -855,6 +856,7 @@ function cargar() {
     const d = JSON.parse(localStorage.getItem(CLAVE) || 'null');
     if (!d || Q.has('nuevo')) return;
     for (const p of PARTIDOS) votos[p.id] = Math.max(0, +d.votos?.[p.id] || 0);
+    blancos = Math.max(0, +d.blancos || 0);
     cola = (d.cola || []).filter(e => e && e.uid && e.tipo); nSeq = +d.nSeq || cola.length;
     sse.boot = d.boot || ''; sse.last = +d.last || 0; gratisUsados = new Set(d.gratis || []);
     for (const r of d.robos || []) {
@@ -956,7 +958,8 @@ function pintarPantalla() {
       const y = 86 + i * 44; g.fillStyle = '#fff'; g.font = '700 22px Arial'; g.fillText(p.nombre, 16, y);
       g.fillStyle = 'rgba(255,255,255,.14)'; g.fillRect(200, y - 13, 296, 26); g.fillStyle = p.color; g.fillRect(200, y - 13, 296 * votos[p.id] / max, 26);
     });
-    g.fillStyle = '#9fc2ff'; g.font = '700 22px Arial'; g.fillText(`En cola: ${cola.length}   ·   Votos: ${fmt(PARTIDOS.reduce((s, p) => s + votos[p.id], 0))}`, 16, 286);
+    g.fillStyle = '#cfe0ff';
+    textoAjustado(g, `En cola: ${cola.length}  ·  Votos: ${fmt(PARTIDOS.reduce((t, p) => t + votos[p.id], 0))}  ·  En blanco: ${fmt(blancos)}`, 16, 284, 480, 27, '700');
   }
   pantallaTex.needsUpdate = true;
 }
@@ -994,7 +997,8 @@ function pintarPregunta() {
   if (!espera || !actual) return;
   const e = actual.e;
   $('p-quien').textContent = e.tipo === 'voto' ? `${e.name} · ${fmt(e.coins)} ${e.coins === 1 ? 'voto' : 'votos'}` : e.name;
-  $('p-titulo').textContent = espera.titulo; $('p-op').innerHTML = OPCIONES();
+  $('p-titulo').textContent = espera.titulo;
+  $('p-op').innerHTML = OPCIONES() + (e.tipo === 'voto' ? ' <span class="p" style="background:#f4f4f4;color:#222">EN BLANCO</span>' : '');
 }
 function esperarRespuesta(e, validar, titulo) {
   return new Promise(res => {
@@ -1008,7 +1012,10 @@ function esperarRespuesta(e, validar, titulo) {
     if (actual.previa) { const p = actual.previa; actual.previa = null; espera.responder(p); }
   });
 }
-const libre = party => urnas[party].robada ? `La urna de ${etq(party)} ha sido robada. Elige otra.` : null;
+const libre = party => {
+  if (party === 'blanco') return actual && actual.e.tipo === 'voto' ? null : 'Eso no es una urna. Elige un partido.';
+  return urnas[party].robada ? `La urna de ${etq(party)} ha sido robada. Elige otra.` : null;
+};
 const OPCIONES = () => PARTIDOS.filter(p => !urnas[p.id].robada).map(p => etq(p.id)).join(' ');
 
 async function atender(e) {
@@ -1046,6 +1053,7 @@ async function turnoVoto(e, p) {
   const r = await esperarRespuesta(e, libre, 'Pon en el chat para quién va tu voto');
   if (!r) { if (!actual.devolver) { decir('No se decide… ¡Siguiente!', 2.5); bocadillo(p, '…', 1.5); } return; }
   actual.cerrado = true;
+  if (r === 'blanco') return votoEnBlanco(e, p);
   const u = urnas[r];
   bocadillo(p, `¡${P[r].nombre}!`, 2); decir(`<b>${fmt(e.coins)}</b> ${e.coins === 1 ? 'voto' : 'votos'} para ${etq(r)}`, 3.5);
   await mover(p, u.x, -2.3, 2.4); await girar(p, 0);
@@ -1056,6 +1064,35 @@ async function turnoVoto(e, p) {
   await tween(.5, k => { p.userData.salto = Math.sin(Math.PI * k) * .2; }, lin);
   p.userData.salto = 0; p.userData.pose = [null, null];
   await sleep(.15);
+}
+
+// Voto en blanco: mete un papel en blanco en el sobre y lo echa en una urna cualquiera. No suma a ningún partido.
+async function votoEnBlanco(e, p) {
+  bocadillo(p, 'En blanco 🤍', 2.4); decir(`<b>${fmt(e.coins)}</b> ${e.coins === 1 ? 'voto' : 'votos'} en blanco`, 4);
+  p.userData.pose = [-1.75, -1.75]; p.userData.codo = [-.5, -.5];
+  await sleep(.45);
+  const c = new THREE.Vector3(p.position.x, 1.5 * p.userData.alto, p.position.z + .5);
+  const sobre = box(.3, .19, .014, '#e3d3ae', { roughness: .8 }); sobre.position.copy(c); scene.add(sobre);
+  const solapa = box(.3, .1, .012, '#d2c198', { roughness: .8 }); solapa.position.set(c.x, c.y + .135, c.z - .02); solapa.rotation.x = -.5; scene.add(solapa);
+  const papel = box(.25, .17, .005, '#ffffff', { roughness: .5 }); scene.add(papel);
+  sfx.dni();
+  await tween(.5, k => { papel.position.set(c.x, c.y + .34, c.z + .03); papel.rotation.z = Math.sin(k * 9) * .06; });      // enseña el papel en blanco
+  sfx.sobre();
+  await tween(.8, k => { papel.position.set(c.x, c.y + .34 - .33 * k, c.z + .03 - .022 * k); papel.rotation.z = 0; });      // y lo mete en el sobre
+  scene.remove(papel);
+  await tween(.2, k => { solapa.rotation.x = -.5 + .5 * k; solapa.position.set(c.x, c.y + .135 - .04 * k, c.z - .02 + .03 * k); });
+  await sleep(.25);
+  scene.remove(sobre, solapa);
+  p.userData.pose = [null, null]; p.userData.codo = [null, null];
+  const libres = PARTIDOS.filter(x => !urnas[x.id].robada), u = urnas[(pick(libres.length ? libres : PARTIDOS)).id];
+  await mover(p, u.x, -2.3, 2.4); await girar(p, 0);
+  p.userData.pose[1] = -1.5;
+  await meterSobres(p, u, clamp(1 + Math.floor(Math.log2(e.coins + 1)), 1, 12));
+  blancos += e.coins; pantallaT = 0; guardar();
+  flota(`+${fmt(e.coins)} en blanco`, u.x, MESA_Y + .95, URNA_Z, '#ffffff'); sfx.voto();
+  camFoco = { x: -1.5, y: 1.2, z: -1.3, hasta: T + 2 };          // mirada al ordenador, donde se apunta
+  p.userData.pose[1] = null;
+  await sleep(.4);
 }
 
 async function turnoPucherazo(e, p) {
@@ -1189,6 +1226,7 @@ async function conteo() {
     fila.children[3].textContent = total ? (v / total * 100).toFixed(1).replace('.', ',') + ' %' : '';
     votos[p.id] = 0; await cerrarTapa(u);
   }
+  blancos = 0;
   guardar();
   const orden = [...PARTIDOS].sort((a, b) => final[b.id] - final[a.id]);
   const g = $('ganador');
@@ -1252,7 +1290,7 @@ function onJoin(j) {
   sfx.pop(); ordenar(); pintarCola(); guardar();
 }
 function onChat(c) {
-  if (!c || !P[c.party]) return;
+  if (!c || !(P[c.party] || c.party === 'blanco')) return;
   if (espera && espera.uid === c.uid) espera.responder(c.party);
   else if (actual && actual.e.uid === c.uid && !actual.cerrado) actual.previa = c.party;
 }
@@ -1310,7 +1348,7 @@ function demo() {
       if (!espera || espera.demo) continue;
       espera.demo = true; const uid = espera.uid;
       await sleep(1.5 + Math.random() * 4);
-      if (espera && espera.uid === uid && Math.random() < .9) onChat({ uid, party: pick(PARTIDOS).id });
+      if (espera && espera.uid === uid && Math.random() < .9) onChat({ uid, party: Math.random() < .12 ? 'blanco' : pick(PARTIDOS).id });
       else if (espera && espera.uid === uid) { await sleep(3); onCmd('siguiente'); }
     }
   };
@@ -1395,6 +1433,7 @@ function cuadro(ahora) {
 window.mesa = {
   regalo: (name, coins = 1, tipo = 'voto', img = '') => onGift({ uid: String(name).toLowerCase().replace(/\s+/g, ''), name, img, coins, tipo }),
   yo: (name, img = '') => onJoin({ uid: String(name).toLowerCase().replace(/\s+/g, ''), name, img }),
+  // party: 'pp', 'vox', 'psoe', 'fa' o 'blanco'
   chat: (name, party) => onChat({ uid: String(name).toLowerCase().replace(/\s+/g, ''), party }),
   cmd: onCmd,
   audio: () => ({ estado: ac && ac.state, ajustes: { ...AJ }, compas: MUS.i }),
@@ -1409,7 +1448,7 @@ window.mesa = {
     return this.estado();
   },
   estado: () => ({
-    T: +T.toFixed(1), fase, votos: { ...votos }, cola: cola.map(e => `${e.name}:${e.coins}:${e.tipo}`),
+    T: +T.toFixed(1), fase, votos: { ...votos }, blancos, cola: cola.map(e => `${e.name}:${e.coins}:${e.tipo}`),
     actual: actual && `${actual.e.name}:${actual.e.tipo}`, esperando: espera && +(espera.fin - T).toFixed(1),
     robos: robos.map(r => `${r.party}:${Math.ceil(r.fin - T)}${r.resuelto ? ':resuelto' : ''}`), sub: $('sub').textContent,
   }),
