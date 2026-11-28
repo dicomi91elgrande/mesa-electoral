@@ -14,7 +14,7 @@ const P = Object.fromEntries(PARTIDOS.map(p => [p.id, p]));
 const CFG = {
   decidir: +Q.get('t') || 20,     // segundos para contestar
   atraco: +Q.get('atraco') || 60, // segundos para llamar a la policía
-  ciber: 50, pucherazo: 150,
+  ciber: 50, pucherazo: 500,
   dni: +Q.get('dni') || 5,        // segundos que se ve el DNI en grande
   auto: Q.has('auto'),            // ?auto : al acabar el reloj pasa solo al siguiente
   demo: Q.has('demo') || location.protocol === 'file:',

@@ -28,7 +28,7 @@ Cada `git push` redepliega; los votos no se pierden porque viven en el navegador
 | Comentar `yo` | Entra en la cola gratis con 1 voto, una vez por elecciones (hasta el siguiente conteo). |
 | Cualquiera | Entra en la cola para votar. 1 moneda = 1 voto. Si regala más mientras espera, se suma. |
 | Super GG | **Ciberataque**: el ordenador sale hackeado y un partido al azar gana o pierde 50 votos. |
-| Money Gun | **Pucherazo**: soborna al presidente y elige de qué urna se quitan 150 votos. |
+| Money Gun | **Pucherazo**: soborna al presidente y elige de qué urna se quitan 500 votos. |
 | Galaxy | **Atraco**: elige una urna y se la lleva. 60 s para que alguien llame a la policía. |
 | Giraffe | **Policía**: si hay un atraco en marcha, detienen al ladrón y la urna vuelve con sus votos. Sin atraco, vota como un regalo normal. |
 
@@ -73,7 +73,7 @@ Dos acciones WebHook (POST, JSON) a `/webhook`, en los eventos Chat y Gift (mín
   las palabras de cada partido, en `PARTIDOS`.
 - `juego.js`: escena, personajes y toda la partida. Votos, cola y atracos se guardan en el `localStorage`
   del navegador, así que recargar la página o reiniciar el servidor no borra nada. `?nuevo` empieza de cero.
-  Cantidades (20 s, 60 s, 50, 150) en `CFG`, al principio.
+  Cantidades (20 s, 60 s, 50, 500) en `CFG`, al principio.
 - Pruebas desde la consola: `mesa.regalo('Ana', 50)`, `mesa.regalo('X', 1000, 'atraco')`, `mesa.chat('Ana', 'psoe')`,
   `mesa.cmd('conteo')`, `await mesa.avanzar(10)` (adelanta 10 s), `mesa.estado()`.
 - `regalos.json` es el catálogo de regalos (se regenera con `actualizar_regalos.py`).
