@@ -490,66 +490,147 @@ const PELO = ['#2a1a10', '#111', '#6b4423', '#c9a04e', '#8a8a8a', '#a2401f'];
 const personas = new Set();
 function crearPersona(tipo = 'votante') {
   const g = new THREE.Group();
-  const u = g.userData = { piernas: [], brazos: [], pose: [null, null], fase: Math.random() * 6, fase0: Math.random() * 9, mov: false, vel: 2, rot: 0, alto: 1, ojos: [], cada: 2.5 + Math.random() * 3, salto: 0, destino: null };
-  const P1 = { roughness: .62 }, T1 = { roughness: .92 };
-  let piel = pick(PIEL), camisa = pick(ROPA), pant = pick(PANT), manga = Math.random() < .5;
-  if (tipo === 'ladron') { camisa = pant = '#17171b'; manga = true; }
-  if (tipo === 'corrupto') { camisa = pant = '#1d2536'; manga = true; }
-  if (tipo === 'policia') { camisa = '#1c3a7a'; pant = '#142447'; manga = true; }
-  const ancho = tipo === 'votante' ? .9 + Math.random() * .25 : 1.05;
-  const hombro = .2 * ancho + .075;
+  const u = g.userData = {
+    piernas: [], rodillas: [], brazos: [], codos: [], codo: [null, null], pose: [null, null], ojos: [], cabeza: null,
+    fase: Math.random() * 6, fase0: Math.random() * 9, mov: false, vel: 2, rot: 0, alto: 1, cada: 2.5 + Math.random() * 3, salto: 0, destino: null,
+  };
+  const P1 = { roughness: .62 }, T1 = { roughness: .92 }, voto = tipo === 'votante';
+  const piel = pick(PIEL);
+  let camisa = pick(ROPA), pant = pick(PANT);
+  // estilo: forma de vestir y de peinarse
+  let prenda = voto ? pick(['camiseta', 'camiseta', 'rayas', 'chaqueta', 'sudadera', 'vestido', 'camisa']) : 'camisa';
+  let manga = prenda === 'camiseta' || prenda === 'rayas' || prenda === 'vestido' ? Math.random() < .3 : true;
+  if (tipo === 'ladron') camisa = pant = '#17171b';
+  if (tipo === 'corrupto') camisa = pant = '#1d2536';
+  if (tipo === 'policia') { camisa = '#1c3a7a'; pant = '#142447'; }
+  const falda = prenda === 'vestido';
+  const ancho = voto ? .88 + Math.random() * .27 : 1.05;
+  const hombro = .2 * ancho + .078;
+  const pierna = falda ? piel : pant, zapato = voto ? pick(['#1c1c1c', '#f0f0f0', '#5a3a22', '#2a3d66', '#b3262e']) : '#111';
+
   for (const s of [-1, 1]) {
-    const piv = new THREE.Group(); en(piv, s * .1, .88, 0, g);
-    en(capsula(.085, .62, pant, T1), 0, -.4, 0, piv);
-    en(box(.16, .1, .29, tipo === 'votante' ? pick(['#1c1c1c', '#f0f0f0', '#5a3a22', '#2a3d66']) : '#111'), 0, -.83, .05, piv);
-    u.piernas.push(piv);
+    // pierna: cadera -> rodilla -> pie
+    const cad = new THREE.Group(); en(cad, s * .1, .88, 0, g);
+    en(capsula(.088, .26, pierna, falda ? P1 : T1), 0, -.2, 0, cad);
+    const rod = new THREE.Group(); en(rod, 0, -.42, 0, cad);
+    en(capsula(.072, .27, pierna, falda ? P1 : T1), 0, -.19, 0, rod);
+    en(box(.15, .085, .27, zapato, { roughness: .5 }), 0, -.405, .05, rod); en(box(.16, .03, .29, '#e9e6df'), 0, -.445, .05, rod);
+    u.piernas.push(cad); u.rodillas.push(rod);
+    // brazo: hombro -> codo -> mano
     const br = new THREE.Group(); en(br, s * hombro, 1.44, 0, g);
-    en(capsula(.062, .2, camisa, T1), 0, -.14, 0, br);
-    en(capsula(.055, .2, manga ? camisa : piel, manga ? T1 : P1), 0, -.4, 0, br);
-    en(mano(piel), 0, -.555, 0, br).scale.setScalar(1.15);
-    u.brazos.push(br);
+    en(esfera(.068, camisa, T1), 0, 0, 0, br);
+    en(capsula(.06, .16, camisa, T1), 0, -.13, 0, br);
+    const codo = new THREE.Group(); en(codo, 0, -.27, 0, br);
+    en(capsula(.052, .16, manga ? camisa : piel, manga ? T1 : P1), 0, -.12, 0, codo);
+    if (manga && tipo !== 'ladron') en(capsula(.055, .01, prenda === 'chaqueta' || !voto ? '#f1f1f1' : camisa, T1), 0, -.225, 0, codo);
+    en(mano(piel), 0, -.285, 0, codo).scale.setScalar(1.15);
+    u.brazos.push(br); u.codos.push(codo);
   }
+
+  // tronco
   const torso = capsula(.19, .34, camisa, T1); torso.scale.set(ancho * 1.12, 1, .8); en(torso, 0, 1.17, 0, g);
-  const cadera = capsula(.17, .1, pant, T1); cadera.scale.set(ancho * 1.1, 1, .82); en(cadera, 0, .9, 0, g);
-  en(new THREE.Mesh(new THREE.CylinderGeometry(.055, .06, .12, 14), mat(piel, P1)), 0, 1.53, 0, g);
+  const cadera = capsula(.17, .1, falda ? camisa : pant, T1); cadera.scale.set(ancho * 1.1, 1, .82); en(cadera, 0, .9, 0, g);
+  const frente = .153;                                           // superficie delantera del pecho
+  if (falda) {
+    const f = new THREE.Mesh(new THREE.CylinderGeometry(.19 * ancho, .3 * ancho, .42, 24, 1, true), mat(camisa, { ...T1, side: THREE.DoubleSide }));
+    f.scale.z = .85; en(f, 0, .78, 0, g);
+  } else if (voto) en(box(.4 * ancho, .045, .3, pick(['#2b2118', '#111', '#6b4a2a'])), 0, .955, 0, g);     // cinturón
+  if (prenda === 'rayas') {
+    const otra = pick(['#ffffff', '#1d2536', '#f2c230']);
+    for (const y of [1.02, 1.14, 1.26, 1.38]) { const r = new THREE.Mesh(new THREE.TorusGeometry(.192, .016, 8, 28), mat(otra, T1)); r.rotation.x = Math.PI / 2; r.scale.set(ancho * 1.12, .8, 1); en(r, 0, y, 0, g); }
+  }
+  if (prenda === 'camiseta') { const d = esfera(.07, pick(['#ffffff', '#f2c230', '#1d2536', '#e8554e']), T1); d.scale.set(1, 1, .12); en(d, 0, 1.27, frente - .012, g); }
+  if (prenda === 'chaqueta' || prenda === 'camisa') {
+    const interior = prenda === 'chaqueta' ? pick(['#f4f4f4', '#dfe9f5', '#f3d9d0']) : camisa;
+    if (prenda === 'chaqueta') en(box(.1, .36, .02, interior), 0, 1.22, frente - .004, g);
+    for (const s of [-1, 1]) { const c = box(.075, .05, .02, prenda === 'chaqueta' ? camisa : '#ffffff'); c.rotation.z = s * .5; en(c, s * .052, 1.45, frente - .03, g); }      // cuello
+    if (prenda === 'camisa' && voto) for (const y of [1.08, 1.18, 1.28, 1.38]) en(esfera(.009, '#f4f4f4'), 0, y, frente + .002, g);
+  }
+  if (prenda === 'sudadera') {
+    const capucha = esfera(.13, camisa, T1); capucha.scale.set(1.15, .8, .7); en(capucha, 0, 1.5, -.11, g);
+    en(box(.2, .1, .02, camisa, { roughness: 1 }), 0, 1.03, frente - .01, g);
+    for (const s of [-1, 1]) en(capsula(.006, .12, '#f1f1f1'), s * .04, 1.36, frente, g);
+  }
+
+  // cabeza (grupo aparte para poder girarla)
+  const cab = new THREE.Group(); en(cab, 0, 1.55, 0, g); u.cabeza = cab;
+  const H = (o, x, y, z) => en(o, x, y - 1.55, z, cab);
+  en(new THREE.Mesh(new THREE.CylinderGeometry(.055, .062, .13, 16), mat(piel, P1)), 0, 1.52, 0, g);
   const oscuro = tipo === 'ladron';
-  const cabeza = esfera(.17, oscuro ? '#17171b' : piel, oscuro ? T1 : P1); cabeza.scale.set(1, 1.12, 1.03); en(cabeza, 0, 1.69, 0, g);
-  if (oscuro) en(box(.25, .06, .05, piel), 0, 1.71, .135, g);
+  const cabeza = esfera(.17, oscuro ? '#17171b' : piel, oscuro ? T1 : P1); cabeza.scale.set(1, 1.12, 1.03); H(cabeza, 0, 1.69, 0);
+  if (oscuro) H(box(.25, .06, .05, piel), 0, 1.71, .135);
   else {
-    for (const s of [-1, 1]) en(esfera(.035, piel, P1), s * .168, 1.69, 0, g);
-    en(esfera(.026, piel, P1), 0, 1.665, .172, g);
-    const boca = new THREE.Mesh(new THREE.TorusGeometry(.036, .007, 6, 14, Math.PI), mat('#7a3b33')); boca.rotation.z = Math.PI; en(boca, 0, 1.625, .158, g);
+    for (const s of [-1, 1]) {
+      H(esfera(.036, piel, P1), s * .168, 1.69, 0);
+      const moflete = esfera(.032, '#e98a7f', { roughness: .8, transparent: true, opacity: .32 }); moflete.scale.z = .3; H(moflete, s * .095, 1.652, .135);
+    }
+    const nariz = esfera(.026, piel, P1); nariz.scale.set(.9, 1.1, 1); H(nariz, 0, 1.668, .172);
+    const boca = new THREE.Mesh(new THREE.TorusGeometry(.036, .0075, 6, 14, Math.PI), mat('#7a3b33')); boca.rotation.z = Math.PI; H(boca, 0, 1.628, .158);
   }
   if (tipo !== 'corrupto') for (const s of [-1, 1]) {
-    const ojo = esfera(.033, '#ffffff', { roughness: .25 }); ojo.scale.z = .55; en(ojo, s * .063, 1.715, .142, g);
-    u.ojos.push(ojo, en(esfera(.017, '#1a1a1a', { roughness: .2 }), s * .063, 1.715, .159, g));
-    if (!oscuro) en(box(.055, .012, .015, '#2a1a10'), s * .063, 1.762, .152, g).rotation.z = -s * .12;
+    const ojo = esfera(.034, '#ffffff', { roughness: .25 }); ojo.scale.z = .55; H(ojo, s * .063, 1.715, .142);
+    const iris = esfera(.021, voto ? pick(['#3a2414', '#3a2414', '#2f5d8a', '#3f6b3a', '#1c1c1c']) : '#1a1a1a', { roughness: .2 }); iris.scale.z = .6; H(iris, s * .063, 1.715, .155);
+    const pupila = esfera(.011, '#0a0a0a', { roughness: .1 }); H(pupila, s * .063, 1.715, .166);
+    const brillo = esfera(.005, '#ffffff'); H(brillo, s * .063 + .008, 1.722, .174);
+    u.ojos.push(ojo, iris, pupila, brillo);
   }
-  if (tipo === 'votante' || tipo === 'corrupto') {
-    const color = tipo === 'corrupto' ? '#15110e' : pick(PELO), largo = tipo === 'votante' && Math.random() < .45;
-    const pelo = new THREE.Mesh(new THREE.SphereGeometry(.183, 24, 14, 0, Math.PI * 2, 0, Math.PI * .52), mat(color, { roughness: .75 }));
-    pelo.scale.set(1, 1.14, 1.04); pelo.rotation.x = -.32; en(pelo, 0, 1.7, -.006, g);
-    if (largo) { const melena = esfera(.185, color, { roughness: .75 }); melena.scale.set(1.02, 1.45, .7); en(melena, 0, 1.58, -.085, g); }
+
+  // pelo, barba, gafas y gorra
+  if (voto || tipo === 'corrupto') {
+    const mayor = voto && Math.random() < .18;
+    const color = tipo === 'corrupto' ? '#15110e' : mayor ? pick(['#b9b9b9', '#e2e2e2', '#8f8f8f']) : pick(PELO), PM = { roughness: .78 };
+    const peinado = tipo === 'corrupto' ? 'corto' : pick(['corto', 'corto', 'largo', 'largo', 'mono', 'coleta', 'rizado', 'calvo', 'gorra']);
+    const casco = (r = .183, hasta = .52) => { const m = new THREE.Mesh(new THREE.SphereGeometry(r, 26, 16, 0, Math.PI * 2, 0, Math.PI * hasta), mat(color, PM)); m.scale.set(1, 1.14, 1.04); m.rotation.x = -.32; H(m, 0, 1.7, -.006); return m; };
+    if (peinado === 'corto') { casco(); const fl = esfera(.06, color, PM); fl.scale.set(1.9, .5, .6); H(fl, .02, 1.84, .1); }
+    if (peinado === 'largo') { casco(); const mel = esfera(.185, color, PM); mel.scale.set(1.04, 1.5, .7); H(mel, 0, 1.57, -.085); for (const s of [-1, 1]) { const l = capsula(.04, .16, color, PM); H(l, s * .15, 1.6, .02); } }
+    if (peinado === 'mono') { casco(); H(esfera(.075, color, PM), 0, 1.9, -.07); }
+    if (peinado === 'coleta') { casco(); const c = capsula(.045, .2, color, PM); c.rotation.x = .5; H(c, 0, 1.64, -.2); H(esfera(.03, pick(ROPA)), 0, 1.76, -.17); }
+    if (peinado === 'rizado') { casco(.186, .5); for (let k = 0; k < 13; k++) { const a = k / 13 * Math.PI * 2, alto = k % 2; H(esfera(.058, color, PM), Math.cos(a) * (alto ? .1 : .15), 1.79 + alto * .07 - (alto ? 0 : .03), Math.sin(a) * (alto ? .1 : .15) - .02); } H(esfera(.07, color, PM), 0, 1.88, -.02); }
+    if (peinado === 'calvo') { const lat = new THREE.Mesh(new THREE.TorusGeometry(.165, .028, 8, 24, Math.PI * 1.25), mat(color, PM)); lat.rotation.set(Math.PI / 2, 0, Math.PI * .875 + Math.PI / 2); H(lat, 0, 1.7, -.01); }
+    if (peinado === 'gorra') {
+      const cg = pick(ROPA); casco(.181, .5);
+      const copa = new THREE.Mesh(new THREE.SphereGeometry(.188, 24, 14, 0, Math.PI * 2, 0, Math.PI * .42), mat(cg, T1)); copa.scale.set(1, 1.1, 1.04); copa.rotation.x = -.12; H(copa, 0, 1.74, 0);
+      const vis = box(.2, .016, .15, cg, T1); vis.rotation.x = .12; H(vis, 0, 1.79, .2);
+    }
+    if (voto && (peinado === 'corto' || peinado === 'calvo' || peinado === 'gorra') && Math.random() < .35) {       // barba o bigote
+      if (Math.random() < .6) { const b = esfera(.12, color, PM); b.scale.set(1.12, .75, .95); H(b, 0, 1.6, .07); const bo = box(.06, .012, .02, '#7a3b33'); H(bo, 0, 1.628, .172); }
+      else H(box(.1, .022, .02, color, PM), 0, 1.648, .165);
+    }
+    if (voto && Math.random() < .22) {                                                                             // gafas
+      const G = { metalness: .6, roughness: .3 }, cgaf = pick(['#1a1a1a', '#7a4a1e', '#b3262e']);
+      for (const s of [-1, 1]) { H(new THREE.Mesh(new THREE.TorusGeometry(.043, .006, 8, 22), mat(cgaf, G)), s * .063, 1.715, .168); const pat = box(.006, .006, .16, cgaf, G); H(pat, s * .112, 1.72, .09); }
+      H(box(.04, .006, .006, cgaf, G), 0, 1.72, .172);
+    }
+    if (voto && Math.random() < .2) {                                                                              // bolso en bandolera
+      const cb = pick(['#5a3a22', '#1d2536', '#8e2a4a']);
+      en(box(.2, .17, .08, cb, { roughness: .6 }), -.26 * ancho - .03, .92, .02, g);
+      const tira = box(.03, .7, .012, cb); tira.rotation.z = -.62; en(tira, -.02, 1.25, frente + .004, g);
+    }
   }
   if (tipo === 'ladron') {
-    const gorro = new THREE.Mesh(new THREE.SphereGeometry(.18, 20, 12, 0, Math.PI * 2, 0, Math.PI * .5), mat('#24242a', T1)); gorro.scale.y = 1.2; en(gorro, 0, 1.73, 0, g);
-    en(box(.05, .13, .24, '#3b3b40', { metalness: .7, roughness: .35 }), 0, -.7, .1, u.brazos[1]);
-    u.pose[1] = -1.45;
+    const gorro = new THREE.Mesh(new THREE.SphereGeometry(.18, 20, 12, 0, Math.PI * 2, 0, Math.PI * .5), mat('#24242a', T1)); gorro.scale.y = 1.2; H(gorro, 0, 1.73, 0);
+    en(box(.05, .13, .24, '#3b3b40', { metalness: .7, roughness: .35 }), 0, -.4, .1, u.codos[1]);
+    en(box(.3, .34, .12, '#2b2b31', T1), 0, 1.2, -.19, g);                                                         // mochila para el botín
+    u.pose[1] = -1.45; u.codo[1] = -.08;
   }
   if (tipo === 'corrupto') {
-    en(box(.27, .055, .05, '#050505', { roughness: .1, metalness: .4 }), 0, 1.715, .15, g);
-    en(box(.11, .34, .02, '#f2f2f2'), 0, 1.25, .148, g); en(box(.045, .3, .02, '#b3131b'), 0, 1.24, .16, g);
-    en(box(.36, .27, .09, '#4a2f1b', { roughness: .45 }), 0, -.8, 0, u.brazos[0]);
-    en(box(.09, .045, .18, '#3fae4c'), 0, -.69, .03, u.brazos[1]);
+    H(box(.27, .055, .05, '#050505', { roughness: .1, metalness: .4 }), 0, 1.715, .15);
+    en(box(.11, .34, .02, '#f2f2f2'), 0, 1.25, frente - .005, g); en(box(.045, .3, .02, '#b3131b'), 0, 1.24, frente + .007, g);
+    for (const s of [-1, 1]) { const sol = box(.09, .3, .02, '#161d2b'); sol.rotation.z = -s * .28; en(sol, s * .085, 1.3, frente - .002, g); }    // solapas
+    en(box(.36, .27, .09, '#4a2f1b', { roughness: .45 }), 0, -.5, 0, u.codos[0]); en(box(.08, .03, .03, '#c9a227', { metalness: .9, roughness: .3 }), 0, -.37, 0, u.codos[0]);
+    en(box(.09, .045, .18, '#3fae4c'), 0, -.39, .03, u.codos[1]);
+    u.codo[0] = -.05;
   }
   if (tipo === 'policia') {
-    const gorra = new THREE.Mesh(new THREE.CylinderGeometry(.19, .175, .09, 24), mat('#142447', T1)); en(gorra, 0, 1.86, 0, g);
-    en(box(.24, .02, .13, '#0c1630', { roughness: .2 }), 0, 1.825, .17, g);
-    en(box(.06, .06, .02, '#ffc400', { metalness: .8, roughness: .3 }), 0, 1.87, .185, g);
-    en(box(.06, .07, .02, '#ffc400', { metalness: .8, roughness: .3 }), .1, 1.34, .15, g);
-    en(box(.44, .06, .32, '#0c1630'), 0, .93, 0, g);
+    const gorra = new THREE.Mesh(new THREE.CylinderGeometry(.19, .175, .09, 24), mat('#142447', T1)); H(gorra, 0, 1.86, 0);
+    H(box(.24, .02, .13, '#0c1630', { roughness: .2 }), 0, 1.825, .17);
+    H(box(.06, .06, .02, '#ffc400', { metalness: .8, roughness: .3 }), 0, 1.87, .185);
+    en(box(.06, .07, .02, '#ffc400', { metalness: .8, roughness: .3 }), .1, 1.34, frente, g);
+    en(box(.44, .06, .32, '#0c1630'), 0, .93, 0, g); en(box(.07, .12, .05, '#0c1630'), .24, .86, .05, g);
+    for (const s of [-1, 1]) en(box(.1, .03, .1, '#0c1630'), s * hombro * .8, 1.5, 0, g);                         // hombreras
+    en(box(.3, .05, .012, '#d8e0ea', { metalness: .3 }), 0, 1.12, frente, g);
   }
-  u.alto = tipo === 'votante' ? .92 + Math.random() * .13 : 1.02;
+  u.alto = voto ? .9 + Math.random() * .16 : 1.02;
   g.scale.setScalar(u.alto);
   g.traverse(o => { if (o.isMesh) o.castShadow = true; });
   en(sombraBlob(.85, .85, .5), 0, .012, 0, g);
@@ -568,6 +649,7 @@ function eliminar(p) {
   for (const e of [...etiquetas]) if (e.obj === p) { e.el.remove(); etiquetas.delete(e); }
 }
 async function salir(p, vel = 2.8) {
+  if (p.position.z > PASO.z + .5 && p.position.x < 3) await mover(p, PASO.x, PASO.z, vel);
   await mover(p, PUERTA.x, PUERTA.z + 1.1, vel);
   await mover(p, PUERTA.x + 1.4, PUERTA.z - 2, vel);
   eliminar(p);
@@ -592,6 +674,16 @@ function animarPersonas(dt) {
     for (let i = 0; i < 2; i++) {
       const obj = u.pose[i] ?? (i ? sw : -sw) * .7;
       u.brazos[i].rotation.x += (obj - u.brazos[i].rotation.x) * k;
+      const dobla = u.mov ? Math.max(0, (i ? 1 : -1) * Math.cos(u.fase)) * 1.0 + .08 : .02;      // la rodilla se dobla al adelantar la pierna
+      u.rodillas[i].rotation.x += (dobla - u.rodillas[i].rotation.x) * k;
+      const codo = u.codo[i] ?? (u.pose[i] != null ? -.45 : u.mov ? -.55 : -.14);
+      u.codos[i].rotation.x += (codo - u.codos[i].rotation.x) * k;
+      u.brazos[i].rotation.z = (i ? 1 : -1) * (u.mov ? .06 : .09);                                  // brazos algo separados del cuerpo
+    }
+    if (u.cabeza) {                                           // la cabeza mira alrededor mientras espera
+      const mira = u.mov ? 0 : Math.sin(T * .45 + u.fase0 * 3) * .38;
+      u.cabeza.rotation.y += (mira - u.cabeza.rotation.y) * (1 - Math.exp(-dt * 3));
+      u.cabeza.rotation.x = u.mov ? Math.sin(u.fase * 2) * .03 : Math.sin(T * .8 + u.fase0) * .03;
     }
     p.position.y = (u.mov ? Math.abs(Math.sin(u.fase)) * .035 : 0) + u.salto;
     p.rotation.z = u.mov ? 0 : Math.sin(T * 1.1 + u.fase0) * .014;      // balanceo al esperar
@@ -683,7 +775,8 @@ function ordenar() { cola.sort((a, b) => (b.gratis ? 0 : b.coins) - (a.gratis ? 
 
 // Los cuatro primeros votantes de la cola esperan de pie junto a la entrada.
 const fila = new Map();        // entrada de la cola -> personaje
-const hueco = i => ({ x: 2.55 + i * .32, z: -4.5 - i * .85, rot: -.95 });
+const hueco = i => ({ x: 1.9 + i * .62, z: -5.6 - i * .2, rot: -.75 });      // en abanico, para que desde la mesa no se tapen entre sí
+const PASO = { x: .9, z: -7.3 };          // por aquí se rodea la fila al entrar y al salir
 function ordenarFila() {
   const quiero = cola.filter(e => e.tipo === 'voto').slice(0, 4);
   for (const [e, p] of fila) if (!quiero.includes(e)) { fila.delete(e); p.userData.destino = null; salir(p); }
@@ -912,7 +1005,7 @@ async function atender(e) {
   actual = { e, p }; pintarCola(); guardar();
   const vel = e.tipo === 'atraco' ? 3.6 : 2.9;
   if (e.tipo === 'atraco') { sfx.alarma(); destello('on'); vista.tiembla = T + .8; }
-  if (!deFila) await mover(p, PUERTA.x, PUERTA.z + 1, vel);
+  if (!deFila) { await mover(p, PUERTA.x, PUERTA.z + 1, vel); await mover(p, PASO.x, PASO.z, vel); }
   await mover(p, MESA.x, MESA.z, vel);
   await girar(p, 0);
   if (e.tipo === 'voto') await turnoVoto(e, p);
@@ -1024,6 +1117,7 @@ async function llamarPolicia(robo, g) {
   poli.add(u.g); u.g.position.set(0, 1.04, .42); poli.userData.pose = [-1.1, -1.1];
   mover(ladron, PUERTA.x, PUERTA.z + .9, 2.4).then(() => mover(ladron, PUERTA.x + 1.5, PUERTA.z + 1.3, 2.4)).then(() => girar(ladron, -.6));
   await mover(poli, PUERTA.x, PUERTA.z + 1, 3);
+  await mover(poli, PASO.x, PASO.z, 3);
   await mover(poli, u.x, -2.3, 3); await girar(poli, 0);
   scene.attach(u.g);
   const a = u.g.position.clone(), q = u.g.quaternion.clone(), q0 = new THREE.Quaternion();
