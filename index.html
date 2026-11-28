@@ -67,8 +67,8 @@
   #sub b { color: #ffe36e; }
   #sub .p { display: inline-block; padding: 0 calc(.9 * var(--u)); border-radius: calc(.6 * var(--u)); margin: calc(.4 * var(--u)) calc(.2 * var(--u)) 0; color: #fff; font-weight: 800; }
 
-  #ficha { position: absolute; left: calc(2 * var(--u)); top: calc(11 * var(--u)); width: calc(46 * var(--u)); border-radius: calc(1.6 * var(--u)); padding: calc(1.2 * var(--u)) calc(1.6 * var(--u)) calc(1 * var(--u)); color: #14233a; background: linear-gradient(135deg, #e9f3ff, #c9def5 55%, #f4e9d2); box-shadow: 0 calc(1 * var(--u)) calc(3 * var(--u)) rgba(0,0,0,.55); border: calc(.25 * var(--u)) solid #fff; transform: translateX(-130%) rotate(-9deg); transition: transform .45s cubic-bezier(.2,1.2,.4,1); }
-  #ficha.on { transform: rotate(-2deg); }
+  #ficha { position: absolute; left: 50%; top: 45%; width: calc(46 * var(--u)); border-radius: calc(1.6 * var(--u)); padding: calc(1.2 * var(--u)) calc(1.6 * var(--u)) calc(1 * var(--u)); color: #14233a; background: linear-gradient(135deg, #e9f3ff, #c9def5 55%, #f4e9d2); box-shadow: 0 calc(1.5 * var(--u)) calc(5 * var(--u)) rgba(0,0,0,.65); border: calc(.25 * var(--u)) solid #fff; transform: translate(-50%, -50%) scale(.3) rotate(-14deg); opacity: 0; transition: transform .45s cubic-bezier(.2,1.3,.4,1), opacity .25s; }
+  #ficha.on { transform: translate(-50%, -50%) scale(1.75) rotate(-2deg); opacity: 1; }
   #ficha .cab { font-size: calc(1.5 * var(--u)); font-weight: 800; letter-spacing: .08em; display: flex; justify-content: space-between; border-bottom: calc(.2 * var(--u)) solid rgba(20,35,58,.35); padding-bottom: calc(.5 * var(--u)); }
   #ficha .cuerpo { display: flex; gap: calc(1.6 * var(--u)); margin-top: calc(1 * var(--u)); }
   #ficha img { width: calc(15 * var(--u)); height: calc(17.5 * var(--u)); object-fit: cover; border-radius: calc(.8 * var(--u)); border: calc(.25 * var(--u)) solid #14233a; background: #999; flex: none; }
@@ -82,11 +82,15 @@
   #ficha.atraco { background: linear-gradient(135deg, #2a2a2a, #111); color: #fff; border-color: #ff3b3b; }
   #ficha.atraco img { border-color: #ff3b3b; } #ficha.atraco .cab { border-color: rgba(255,255,255,.4); }
 
-  #reloj { position: absolute; left: calc(51 * var(--u)); top: calc(14 * var(--u)); width: calc(14 * var(--u)); height: calc(14 * var(--u)); border-radius: 50%; background: conic-gradient(#ffc400 var(--p, 100%), rgba(255,255,255,.15) 0); display: none; align-items: center; justify-content: center; box-shadow: 0 calc(.5 * var(--u)) calc(2 * var(--u)) rgba(0,0,0,.5); }
-  #reloj.on { display: flex; }
-  #reloj span { width: 82%; height: 82%; border-radius: 50%; background: #0a101c; display: flex; align-items: center; justify-content: center; font-size: calc(6 * var(--u)); font-weight: 900; font-variant-numeric: tabular-nums; }
+  #pregunta { position: absolute; left: 50%; top: calc(13 * var(--u)); transform: translateX(-50%) scale(.6); opacity: 0; transition: transform .3s cubic-bezier(.2,1.3,.4,1), opacity .2s; display: flex; align-items: center; gap: calc(3 * var(--u)); background: rgba(8,12,22,.94); border: calc(.4 * var(--u)) solid #ffc400; border-radius: calc(2.4 * var(--u)); padding: calc(2.2 * var(--u)) calc(3.5 * var(--u)); box-shadow: 0 calc(1.5 * var(--u)) calc(5 * var(--u)) rgba(0,0,0,.6); white-space: nowrap; }
+  #pregunta.on { transform: translateX(-50%) scale(1); opacity: 1; }
+  #pregunta small { display: block; font-size: calc(2.4 * var(--u)); color: #ffd75a; font-weight: 700; }
+  #pregunta b { display: block; font-size: calc(5 * var(--u)); line-height: 1.15; margin: calc(.4 * var(--u)) 0 calc(1.2 * var(--u)); }
+  #pregunta .p { display: inline-block; font-size: calc(3.6 * var(--u)); font-weight: 900; padding: calc(.3 * var(--u)) calc(1.6 * var(--u)); border-radius: calc(1 * var(--u)); margin-right: calc(1 * var(--u)); border: calc(.25 * var(--u)) solid rgba(255,255,255,.85); }
+  #reloj { flex: none; width: calc(19 * var(--u)); height: calc(19 * var(--u)); border-radius: 50%; background: conic-gradient(#ffc400 var(--p, 100%), rgba(255,255,255,.15) 0); display: flex; align-items: center; justify-content: center; }
+  #reloj span { width: 82%; height: 82%; border-radius: 50%; background: #0a101c; display: flex; align-items: center; justify-content: center; font-size: calc(9 * var(--u)); font-weight: 900; font-variant-numeric: tabular-nums; }
   #reloj.poco { background: conic-gradient(#ff3b3b var(--p, 100%), rgba(255,255,255,.15) 0); } #reloj.poco span { color: #ff6b6b; }
-  #reloj.fin span { font-size: calc(2.4 * var(--u)); color: #ff6b6b; animation: parpadeo .6s infinite; }
+  #reloj.fin span { font-size: calc(3.2 * var(--u)); color: #ff6b6b; animation: parpadeo .6s infinite; }
 
   #leyenda { position: absolute; left: 0; right: 0; bottom: 0; height: calc(6.8 * var(--u)); display: flex; align-items: center; justify-content: center; gap: calc(2.2 * var(--u)); background: rgba(10,16,28,.9); font-size: calc(1.85 * var(--u)); border-top: calc(.3 * var(--u)) solid #ffc400; }
   #leyenda div { display: flex; align-items: center; gap: calc(.8 * var(--u)); } #leyenda img { height: calc(5 * var(--u)); } #leyenda b { color: #ffe36e; }
@@ -136,7 +140,7 @@
       </div>
       <div class="mrz" id="f-mrz"></div>
     </div>
-    <div id="reloj"><span id="reloj-n"></span></div>
+    <div id="pregunta"><div id="reloj"><span id="reloj-n"></span></div><div><small id="p-quien"></small><b id="p-titulo"></b><div id="p-op"></div></div></div>
     <div id="sub"></div>
     <div id="escrutinio"><h2>📊 ESCRUTINIO</h2><div id="filas"></div><div id="ganador"></div></div>
     <div id="sonido">🔇 Haz clic en el juego para activar el sonido</div>

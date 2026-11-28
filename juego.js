@@ -15,6 +15,7 @@ const CFG = {
   decidir: +Q.get('t') || 20,     // segundos para contestar
   atraco: +Q.get('atraco') || 60, // segundos para llamar a la policía
   ciber: 50, pucherazo: 150,
+  dni: +Q.get('dni') || 5,        // segundos que se ve el DNI en grande
   auto: Q.has('auto'),            // ?auto : al acabar el reloj pasa solo al siguiente
   demo: Q.has('demo') || location.protocol === 'file:',
   mudo: Q.has('mudo'),
@@ -764,10 +765,10 @@ function pintarHud() {
   const r = $('reloj');
   if (espera) {
     const q = espera.fin - T, s = Math.max(0, Math.ceil(q)), txt = q <= 0 ? '¡TIEMPO!' : String(s);
-    r.classList.add('on'); r.classList.toggle('poco', q <= 5); r.classList.toggle('fin', q <= 0);
+    $('pregunta').classList.add('on'); r.classList.toggle('poco', q <= 5); r.classList.toggle('fin', q <= 0);
     r.style.setProperty('--p', clamp(q / CFG.decidir * 100, 0, 100) + '%');
     if (txt !== relojVisto) { relojVisto = txt; $('reloj-n').textContent = txt; if (q <= 0) sfx.tiempo(); else if (q <= 5) sfx.tic(); else sfx.tictac(); }
-  } else if (relojVisto !== '') { relojVisto = ''; r.classList.remove('on'); }
+  } else if (relojVisto !== '') { relojVisto = ''; $('pregunta').classList.remove('on'); }
   // avisos de atraco
   const act = robos.filter(x => !x.resuelto), firma = act.map(x => x.party + Math.ceil(x.fin - T)).join();
   if (firma !== pintarHud.robos) {
@@ -828,14 +829,20 @@ const abrirTapa = u => tween(.35, k => { u.tapa.rotation.x = -1.25 * k; });
 const cerrarTapa = u => tween(.3, k => { u.tapa.rotation.x = -1.25 * (1 - k); });
 
 // ------------------------------------------------------------------ turnos en la mesa
-function esperarRespuesta(e, validar) {
+function pintarPregunta() {
+  if (!espera || !actual) return;
+  const e = actual.e;
+  $('p-quien').textContent = e.tipo === 'voto' ? `${e.name} · ${fmt(e.coins)} ${e.coins === 1 ? 'voto' : 'votos'}` : e.name;
+  $('p-titulo').textContent = espera.titulo; $('p-op').innerHTML = OPCIONES();
+}
+function esperarRespuesta(e, validar, titulo) {
   return new Promise(res => {
     const fin = v => { espera = null; guardar(); res(v); };
     espera = {
-      uid: e.uid, fin: T + CFG.decidir, saltar: () => fin(null),
-      responder(party) { const err = validar(party); if (err) { decir(err, 0); sfx.mal(); } else fin(party); },
+      uid: e.uid, titulo, fin: T + CFG.decidir, saltar: () => fin(null),
+      responder(party) { const err = validar(party); if (err) { decir(err, 4); sfx.mal(); pintarPregunta(); } else fin(party); },
     };
-    guardar();
+    pintarPregunta(); guardar();
     if (actual.saltar) return fin(null);
     if (actual.previa) { const p = actual.previa; actual.previa = null; espera.responder(p); }
   });
@@ -871,10 +878,11 @@ async function turnoVoto(e, p) {
   decir('Buenos días. Su DNI, por favor.', 0);
   await sleep(1.2);
   p.userData.pose[1] = -1.35; bocadillo(p, 'Aquí tiene 🪪', 1.6); mostrarFicha(e, 'dni'); sfx.dni();
-  await sleep(1.7);
-  decir(`¿A quién quiere votar? <b>Escríbelo en el chat:</b><br>${OPCIONES()}`, 0);
-  const r = await esperarRespuesta(e, libre);
-  p.userData.pose[1] = null; ocultarFicha();
+  await sleep(CFG.dni);                                       // el DNI se queda en grande unos segundos
+  ocultarFicha(); p.userData.pose[1] = null;
+  decir('Gracias. ¿A quién quiere votar?', 3);
+  await sleep(.35);
+  const r = await esperarRespuesta(e, libre, 'Pon en el chat para quién va tu voto');
   if (!r) { if (!actual.devolver) { decir('No se decide… ¡Siguiente!', 2.5); bocadillo(p, '…', 1.5); } return; }
   actual.cerrado = true;
   const u = urnas[r];
@@ -892,9 +900,10 @@ async function turnoVoto(e, p) {
 async function turnoPucherazo(e, p) {
   mostrarFicha(e, 'pucherazo'); p.userData.pose[1] = -1.25; sfx.dinero();
   bocadillo(p, 'Presidente… esto es para usted 💶', 2.6);
-  await sleep(2.3);
-  decir(`Mmm… ¿De qué urna quieres quitar <b>${CFG.pucherazo} votos</b>?<br>${OPCIONES()}`, 0);
-  const r = await esperarRespuesta(e, libre);
+  await sleep(3.2);
+  ocultarFicha(); decir(`Mmm… ¿De qué urna quieres quitar <b>${CFG.pucherazo} votos</b>?`, 3);
+  await sleep(.35);
+  const r = await esperarRespuesta(e, libre, `Pon en el chat de qué urna quitas ${CFG.pucherazo} votos`);
   p.userData.pose[1] = null;
   if (!r) { if (!actual.devolver) decir('Guárdese su dinero. ¡Fuera de aquí!', 3); return; }
   actual.cerrado = true;
@@ -914,9 +923,10 @@ async function turnoPucherazo(e, p) {
 
 async function turnoAtraco(e, p) {
   mostrarFicha(e, 'atraco'); bocadillo(p, '¡¡ESTO ES UN ATRACO!! 🔫', 2.6);
-  await sleep(2.2);
-  decir(`¡Tranquilo, tranquilo! ¿Qué urna te llevas?<br>${OPCIONES()}`, 0);
-  const r = await esperarRespuesta(e, libre);
+  await sleep(3.2);
+  ocultarFicha(); decir('¡Tranquilo, tranquilo! ¿Qué urna te llevas?', 3);
+  await sleep(.35);
+  const r = await esperarRespuesta(e, libre, 'Pon en el chat qué urna te llevas');
   if (!r) { if (!actual.devolver) { decir('Se ha rajado. ¡Largo de aquí!', 3); bocadillo(p, 'Bah…', 1.5); } return; }
   actual.cerrado = true;
   const u = urnas[r];
@@ -1057,7 +1067,7 @@ function onGift(g) {
   if (tipo === 'voto') {
     if (coins <= 0) return;
     if (actual && actual.e.tipo === 'voto' && actual.e.uid === g.uid && !actual.cerrado) {
-      actual.e.coins += coins; actual.e.gratis = false; pintarFicha(actual.e); flota('+' + fmt(coins), actual.p.position.x, 2.2, actual.p.position.z, '#ffd75a');
+      actual.e.coins += coins; actual.e.gratis = false; pintarFicha(actual.e); pintarPregunta(); flota('+' + fmt(coins), actual.p.position.x, 2.2, actual.p.position.z, '#ffd75a');
     } else {
       const e = cola.find(e => e.uid === g.uid && e.tipo === 'voto');
       if (e) { e.coins += coins; e.gratis = false; if (g.img) e.img = g.img; }

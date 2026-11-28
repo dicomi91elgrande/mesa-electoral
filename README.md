@@ -35,8 +35,9 @@ Cada `git push` redepliega; los votos no se pierden porque viven en el navegador
 - Los cuatro primeros votantes de la cola esperan de pie en fila junto a la entrada.
 - La cola: primero quien regaló, ordenado por monedas (más monedas, antes); después quien entró con `yo`, por llegada.
   Si alguien que entró con `yo` regala mientras espera, pasa al grupo de los regalos y conserva su voto gratis.
-- En la mesa: el presidente pide el DNI (foto de perfil y nombre), pregunta y empieza un reloj de 20 s.
-  El espectador contesta en el chat con el partido: `pp`, `vox`, `psoe`, `frente amplio` (también `frente`).
+- En la mesa: el presidente pide el DNI, que sale en grande 5 s (foto de perfil y nombre) y desaparece. Después aparece
+  en grande «Pon en el chat para quién va tu voto» con el reloj de 20 s; al contestar se quita y se ve cómo vota.
+  El espectador contesta con el partido: `pp`, `vox`, `psoe`, `frente amplio` (también `frente`).
 - Al llegar el reloj a cero **no pasa solo**: espera a «Siguiente». Con `?auto` en la dirección pasa solo.
 - Mientras una urna está robada no se puede votar ni actuar sobre ella. Si nadie llama a la policía,
   vuelve una urna vacía y ese partido empieza de cero.
