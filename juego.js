@@ -117,6 +117,16 @@ function capsula(r, l, color, extra) {
 function esfera(r, color, extra) {
   const m = new THREE.Mesh(new THREE.SphereGeometry(r, 24, 18), mat(color, extra)); m.castShadow = true; return m;
 }
+let sombraTex = null;
+function sombraBlob(ancho, fondo = ancho, fuerza = .55) {
+  sombraTex = sombraTex || lienzo(128, 128, (g) => {
+    const r = g.createRadialGradient(64, 64, 4, 64, 64, 62);
+    r.addColorStop(0, 'rgba(0,0,0,1)'); r.addColorStop(.55, 'rgba(0,0,0,.45)'); r.addColorStop(1, 'rgba(0,0,0,0)');
+    g.fillStyle = r; g.fillRect(0, 0, 128, 128);
+  });
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(ancho, fondo), new THREE.MeshBasicMaterial({ map: sombraTex, transparent: true, opacity: fuerza, depthWrite: false }));
+  m.rotation.x = -Math.PI / 2; m.renderOrder = 1; return m;
+}
 function en(obj, x, y, z, padre = scene) { obj.position.set(x, y, z); padre.add(obj); return obj; }
 function lienzo(w, h, pintar) {
   const c = document.createElement('canvas'); c.width = w; c.height = h;
@@ -298,6 +308,7 @@ PARTIDOS.forEach((pt, i) => {
   const g = new THREE.Group();
   const casa = new THREE.Vector3(URNA_X[i], MESA_Y, URNA_Z);
   g.position.copy(casa); scene.add(g);
+  en(sombraBlob(.95, .8, .6), 0, .004, 0, g);
   en(box(.48, .02, .38, pt.color), 0, .01, 0, g);
   const geo = new THREE.BoxGeometry(.46, .42, .36);
   const cristal = new THREE.Mesh(geo, new THREE.MeshPhysicalMaterial({ color: '#eaf7ff', transparent: true, opacity: .2, roughness: .04, metalness: 0, clearcoat: 1, clearcoatRoughness: .03, envMapIntensity: 2.2, depthWrite: false }));
@@ -329,7 +340,7 @@ const PELO = ['#2a1a10', '#111', '#6b4423', '#c9a04e', '#8a8a8a', '#a2401f'];
 const personas = new Set();
 function crearPersona(tipo = 'votante') {
   const g = new THREE.Group();
-  const u = g.userData = { piernas: [], brazos: [], pose: [null, null], fase: Math.random() * 6, mov: false, vel: 2, rot: 0, alto: 1 };
+  const u = g.userData = { piernas: [], brazos: [], pose: [null, null], fase: Math.random() * 6, fase0: Math.random() * 9, mov: false, vel: 2, rot: 0, alto: 1, ojos: [], cada: 2.5 + Math.random() * 3, salto: 0, destino: null };
   const P1 = { roughness: .62 }, T1 = { roughness: .92 };
   let piel = pick(PIEL), camisa = pick(ROPA), pant = pick(PANT), manga = Math.random() < .5;
   if (tipo === 'ladron') { camisa = pant = '#17171b'; manga = true; }
@@ -361,7 +372,7 @@ function crearPersona(tipo = 'votante') {
   }
   if (tipo !== 'corrupto') for (const s of [-1, 1]) {
     const ojo = esfera(.033, '#ffffff', { roughness: .25 }); ojo.scale.z = .55; en(ojo, s * .063, 1.715, .142, g);
-    en(esfera(.017, '#1a1a1a', { roughness: .2 }), s * .063, 1.715, .159, g);
+    u.ojos.push(ojo, en(esfera(.017, '#1a1a1a', { roughness: .2 }), s * .063, 1.715, .159, g));
     if (!oscuro) en(box(.055, .012, .015, '#2a1a10'), s * .063, 1.762, .152, g).rotation.z = -s * .12;
   }
   if (tipo === 'votante' || tipo === 'corrupto') {
@@ -391,6 +402,7 @@ function crearPersona(tipo = 'votante') {
   u.alto = tipo === 'votante' ? .92 + Math.random() * .13 : 1.02;
   g.scale.setScalar(u.alto);
   g.traverse(o => { if (o.isMesh) o.castShadow = true; });
+  en(sombraBlob(.85, .85, .5), 0, .012, 0, g);
   personas.add(g);
   return g;
 }
@@ -413,6 +425,13 @@ async function salir(p, vel = 2.8) {
 function animarPersonas(dt) {
   for (const p of personas) {
     const u = p.userData;
+    if (u.destino) {                                       // quien espera en la fila camina solo hasta su hueco
+      const dx = u.destino.x - p.position.x, dz = u.destino.z - p.position.z, d = Math.hypot(dx, dz);
+      if (d > .06) { const v = Math.min(d, 2.4 * dt); p.position.x += dx / d * v; p.position.z += dz / d * v; u.rot = Math.atan2(dx, dz); u.mov = true; u.vel = 2.4; }
+      else if (u.mov) { u.mov = false; u.rot = u.destino.rot; }
+    }
+    const cierra = ((T + u.fase0) % u.cada) < .12 ? .12 : 1;
+    for (const o of u.ojos) o.scale.y = cierra;
     if (u.mov) u.fase += dt * u.vel * 3.6;
     const sw = u.mov ? Math.sin(u.fase) * .6 : 0, k = 1 - Math.exp(-dt * 12);
     u.piernas[0].rotation.x += (sw - u.piernas[0].rotation.x) * k;
@@ -421,7 +440,8 @@ function animarPersonas(dt) {
       const obj = u.pose[i] ?? (i ? sw : -sw) * .7;
       u.brazos[i].rotation.x += (obj - u.brazos[i].rotation.x) * k;
     }
-    p.position.y = u.mov ? Math.abs(Math.sin(u.fase)) * .035 : 0;
+    p.position.y = (u.mov ? Math.abs(Math.sin(u.fase)) * .035 : 0) + u.salto;
+    p.rotation.z = u.mov ? 0 : Math.sin(T * 1.1 + u.fase0) * .014;      // balanceo al esperar
     let d = u.rot - p.rotation.y; d = Math.atan2(Math.sin(d), Math.cos(d));
     p.rotation.y += d * (1 - Math.exp(-dt * 10));
   }
@@ -458,6 +478,9 @@ function toast(html, clase = '', seg = 6) {
   $('toasts').prepend(el);
   while ($('toasts').children.length > 3) $('toasts').lastChild.remove();
   setTimeout(() => el.remove(), seg * 1000);
+}
+function destello(clase) {
+  const f = $('flash'); f.className = ''; void f.offsetWidth; f.className = clase;
 }
 let subN = 0;
 function decir(html, dur = 4) {
@@ -502,12 +525,29 @@ let especiales = {};
 const sse = { boot: '', last: 0 };
 
 function ordenar() { cola.sort((a, b) => b.coins - a.coins || a.n - b.n); }
+
+// Los cuatro primeros votantes de la cola esperan de pie junto a la entrada.
+const fila = new Map();        // entrada de la cola -> personaje
+const hueco = i => ({ x: 2.55 + i * .32, z: -4.5 - i * .85, rot: -.95 });
+function ordenarFila() {
+  const quiero = cola.filter(e => e.tipo === 'voto').slice(0, 4);
+  for (const [e, p] of fila) if (!quiero.includes(e)) { fila.delete(e); p.userData.destino = null; salir(p); }
+  quiero.forEach((e, i) => {
+    let p = fila.get(e);
+    if (!p) {
+      p = crearPersona('votante'); p.position.set(PUERTA.x, 0, PUERTA.z - 1.4 - Math.random()); scene.add(p);
+      etiquetar(p, e.name); fila.set(e, p);
+    }
+    p.userData.destino = hueco(i);
+  });
+}
 function sumar(party, delta, color) {
   const antes = votos[party];
   votos[party] = Math.max(0, antes + delta);
   const u = urnas[party], real = votos[party] - antes;
   flota((real >= 0 ? '+' : '−') + fmt(Math.abs(real)), u.x, MESA_Y + .95, URNA_Z, color || (real >= 0 ? '#7dff8a' : '#ff6b6b'));
   u.chip.classList.remove('golpe'); void u.chip.offsetWidth; u.chip.classList.add('golpe');
+  if (!u.robada) tween(.35, k => { u.g.scale.setScalar(1 + Math.sin(Math.PI * k) * .07); }, lin);
   guardar();
   return real;
 }
@@ -569,6 +609,7 @@ function pintarCola() {
   if (cola.length > (actual ? 6 : 7)) h += `<div class="mas">+ ${cola.length - (actual ? 6 : 7)} más esperando</div>`;
   if (!actual && !cola.length) h += '<div class="vacia">Nadie en la cola.<br>¡Envía un regalo para votar!</div>';
   $('cola').innerHTML = h;
+  ordenarFila();
   for (const img of $('cola').querySelectorAll('img')) foto(img, img.dataset.u, img.dataset.n);
 }
 function mostrarFicha(e, modo = 'dni') {
@@ -699,13 +740,18 @@ const OPCIONES = () => PARTIDOS.filter(p => !urnas[p.id].robada).map(p => etq(p.
 
 async function atender(e) {
   const tipo = e.tipo === 'atraco' ? 'ladron' : e.tipo === 'pucherazo' ? 'corrupto' : 'votante';
-  const p = crearPersona(tipo);
-  p.position.set(PUERTA.x + 1.2, 0, PUERTA.z - 2); p.rotation.y = p.userData.rot = -1; scene.add(p);
-  etiquetar(p, e.name, e.tipo === 'voto' ? '' : 'malo');
+  let p = fila.get(e);
+  const deFila = !!p;
+  if (p) { fila.delete(e); p.userData.destino = null; p.userData.mov = false; }
+  else {
+    p = crearPersona(tipo);
+    p.position.set(PUERTA.x + 1.2, 0, PUERTA.z - 2); p.rotation.y = p.userData.rot = -1; scene.add(p);
+    etiquetar(p, e.name, e.tipo === 'voto' ? '' : 'malo');
+  }
   actual = { e, p }; pintarCola(); guardar();
   const vel = e.tipo === 'atraco' ? 3.6 : 2.9;
-  if (e.tipo === 'atraco') { sfx.alarma(); $('flash').classList.remove('on'); void $('flash').offsetWidth; $('flash').classList.add('on'); }
-  await mover(p, PUERTA.x, PUERTA.z + 1, vel);
+  if (e.tipo === 'atraco') { sfx.alarma(); destello('on'); vista.tiembla = T + .8; }
+  if (!deFila) await mover(p, PUERTA.x, PUERTA.z + 1, vel);
   await mover(p, MESA.x, MESA.z, vel);
   await girar(p, 0);
   if (e.tipo === 'voto') await turnoVoto(e, p);
@@ -732,8 +778,10 @@ async function turnoVoto(e, p) {
   p.userData.pose[1] = -1.5;
   await meterSobres(p, u, clamp(1 + Math.floor(Math.log2(e.coins + 1)), 1, 12));
   sumar(r, e.coins, P[r].color === '#e30613' ? '#ff8f8f' : '#fff'); sfx.voto();
-  p.userData.pose[1] = null;
-  await sleep(.35);
+  p.userData.pose = [-2.9, -2.9];
+  await tween(.5, k => { p.userData.salto = Math.sin(Math.PI * k) * .2; }, lin);
+  p.userData.salto = 0; p.userData.pose = [null, null];
+  await sleep(.15);
 }
 
 async function turnoPucherazo(e, p) {
@@ -800,7 +848,7 @@ async function atracoFallido(robo, rapido = false) {
 async function llamarPolicia(robo, g) {
   robo.resuelto = true; guardar();
   const u = urnas[robo.party];
-  sfx.sirena();
+  sfx.sirena(); destello('poli');
   toast(`🚓 <b>${esc(g.name)}</b> ha llamado a la policía. ¡Detenido ${esc(robo.e.name)}!`, 'azul', 8);
   await robo.salida;
   const poli = crearPersona('policia'), ladron = crearPersona('ladron');
@@ -829,7 +877,7 @@ function ciberataque(g) {
   const libres = PARTIDOS.filter(p => !urnas[p.id].robada);
   if (!libres.length) return;
   const pt = pick(libres), delta = (Math.random() < .5 ? -1 : 1) * CFG.ciber;
-  hackHasta = T + 7; camFoco = { x: -1.5, y: 1.2, z: -1.3, hasta: T + 2.4 };
+  hackHasta = T + 7; vista.tiembla = T + .5; camFoco = { x: -1.5, y: 1.2, z: -1.3, hasta: T + 2.4 };
   sfx.hack(); $('glitch').classList.remove('on'); void $('glitch').offsetWidth; $('glitch').classList.add('on');
   sleep(1.3).then(() => {
     const real = sumar(pt.id, delta, '#37ff5a');
@@ -993,7 +1041,7 @@ async function director() {
 // ------------------------------------------------------------------ cámara con el ratón
 // Arrastrar = girar la vista · rueda = zoom · doble clic = volver al centro
 const EJE_Y = new THREE.Vector3(0, 1, 0);
-const vista = { yaw: 0, pitch: 0, oyaw: 0, opitch: 0, fov: 52, arrastre: null };
+const vista = { yaw: 0, pitch: 0, oyaw: 0, opitch: 0, fov: 52, arrastre: null, tiembla: 0 };
 canvas.style.cursor = 'grab';
 canvas.addEventListener('pointerdown', ev => {
   if (ev.button !== 0) return;
@@ -1038,6 +1086,7 @@ function paso(dt) {
   vista.yaw += (vista.oyaw - vista.yaw) * (1 - Math.exp(-dt * 14));
   vista.pitch += (vista.opitch - vista.pitch) * (1 - Math.exp(-dt * 14));
   camera.rotateOnWorldAxis(EJE_Y, vista.yaw); camera.rotateX(vista.pitch);
+  if (T < vista.tiembla) { camera.rotateZ((Math.random() - .5) * .025); camera.rotateX((Math.random() - .5) * .018); }
   if (Math.abs(camera.fov - vista.fov) > .01) { camera.fov += (vista.fov - camera.fov) * (1 - Math.exp(-dt * 10)); camera.updateProjectionMatrix(); }
   if (T >= pantallaT) { pantallaT = T + (T < hackHasta ? .09 : .6); pintarPantalla(); }
 }

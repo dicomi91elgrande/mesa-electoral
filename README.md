@@ -31,6 +31,7 @@ Cada `git push` redepliega; los votos no se pierden porque viven en el navegador
 | Galaxy | **Atraco**: elige una urna y se la lleva. 60 s para que alguien llame a la policía. |
 | Giraffe | **Policía**: si hay un atraco en marcha, detienen al ladrón y la urna vuelve con sus votos. Sin atraco, vota como un regalo normal. |
 
+- Los cuatro primeros votantes de la cola esperan de pie en fila junto a la entrada.
 - La cola se ordena por monedas (más monedas, antes); a igualdad, por llegada.
 - En la mesa: el presidente pide el DNI (foto de perfil y nombre), pregunta y empieza un reloj de 20 s.
   El espectador contesta en el chat con el partido: `pp`, `vox`, `psoe`, `frente amplio` (también `frente`).

@@ -93,6 +93,7 @@
 
   #flash { position: absolute; inset: 0; background: #f00; opacity: 0; }
   #flash.on { animation: flash 1.6s; } @keyframes flash { 0%, 40%, 80% { opacity: .38; } 20%, 60%, 100% { opacity: 0; } }
+  #flash.poli { animation: poli 3.2s; } @keyframes poli { 0%, 25%, 50%, 75% { opacity: .3; background: #1247ff; } 12%, 37%, 62%, 87% { opacity: .3; background: #ff1a1a; } 100% { opacity: 0; } }
   #glitch { position: absolute; inset: 0; opacity: 0; background: repeating-linear-gradient(0deg, rgba(55,255,90,.16) 0 3px, transparent 3px 7px); mix-blend-mode: screen; }
   #glitch.on { animation: glitch 1.5s steps(8); } @keyframes glitch { 0% { opacity: 1; transform: translateX(-1.5%); } 30% { transform: translateX(2%) skewX(3deg); } 60% { transform: translateX(-1%); opacity: .8; } 100% { opacity: 0; } }
 
