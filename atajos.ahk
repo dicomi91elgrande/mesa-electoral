@@ -5,7 +5,7 @@
 #SingleInstance Force
 Persistent
 
-BASE := "http://localhost:3230"     ; cámbialo por la dirección de Render si lo despliegas
+BASE := "https://mesa-electoral-r0ck.onrender.com"     ; para probar en local: http://localhost:3230
 TOKEN := ""                         ; si pones HOOK_TOKEN en el servidor, escríbelo aquí
 
 A_IconTip := "Mesa electoral - atajos"

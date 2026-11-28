@@ -3,7 +3,17 @@
 Simulador de presidente de mesa electoral para TikTok LIVE, en 3D (Three.js) y en horizontal 16:9.
 Vista en primera persona con cuatro urnas: PP, VOX, PSOE y FRENTE AMPLIO.
 
-## Arrancar
+## En línea
+
+Desplegado en Render (repo `dicomi91elgrande/mesa-electoral`, rama main, auto-deploy):
+
+- Juego: https://mesa-electoral-r0ck.onrender.com/
+- Panel: https://mesa-electoral-r0ck.onrender.com/panel
+- WebHook: https://mesa-electoral-r0ck.onrender.com/webhook
+
+Cada `git push` redepliega; los votos no se pierden porque viven en el navegador del juego.
+
+## Arrancar en local
 
 `iniciar.bat` (o `python server.py`) y abrir:
 
@@ -61,6 +71,5 @@ Dos acciones WebHook (POST, JSON) a `/webhook`, en los eventos Chat y Gift (mín
 
 ## Pendiente
 
-- No está desplegado ni conectado a Interactive todavía. TikTok LIVE Studio no acepta `localhost` como fuente:
-  o se captura la ventana de Chrome o se despliega en Render (`render.yaml` ya está preparado).
+- Crear en Interactive las dos acciones WebHook y probar en un directo.
 - Abrir el juego en una sola ventana: cada ventana lleva su propia partida.
