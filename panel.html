@@ -46,6 +46,8 @@
     <button onclick="chat('psoe')" style="background:#e30613">PSOE</button>
     <button onclick="chat('frente amplio')" style="background:#8e2a8b">FRENTE AMPLIO</button>
     <button onclick="chat('blanco')" style="background:#f4f4f4;color:#222">EN BLANCO</button>
+    <button onclick="chat('nulo')" style="background:#7a1010">NULO</button>
+    <button onclick="chat('pp y vox')" style="background:#7a1010">«pp y vox»</button>
     <p><button onclick="api({action:'test',n:5})">+5 votantes al azar</button></p>
     <div id="msg"></div>
   </div>
@@ -68,7 +70,7 @@ const chat = text => api({ action: 'chat', name: $('nombre').value, img: $('img'
 function pintar(s) {
   if (!s) return;
   $('estado').innerHTML = Object.keys(NOM).map(k => `<div class="v" style="background:${COL[k]}"><span>${NOM[k]}</span><span>${(s.votos[k] || 0).toLocaleString('es-ES')}</span></div>`).join('') +
-    `<div class="v" style="background:#f4f4f4;color:#222"><span>EN BLANCO</span><span>${(s.blancos || 0).toLocaleString('es-ES')}</span></div><p><small>Fase: ${s.fase}` + (s.robos.length ? ' · 🚨 ' + s.robos.map(r => `${NOM[r.party]} robada por ${esc(r.name)} (${r.queda}s)`).join(', ') : '') + '</small></p>';
+    `<div class="v" style="background:#f4f4f4;color:#222"><span>EN BLANCO</span><span>${(s.blancos || 0).toLocaleString('es-ES')}</span></div><div class="v" style="background:#7a1010"><span>NULOS</span><span>${(s.nulos || 0).toLocaleString('es-ES')}</span></div><p><small>Fase: ${s.fase}` + (s.robos.length ? ' · 🚨 ' + s.robos.map(r => `${NOM[r.party]} robada por ${esc(r.name)} (${r.queda}s)`).join(', ') : '') + '</small></p>';
   $('cola').innerHTML = (s.actual ? `<div class="q" style="outline:2px solid #ffc400"><b>EN LA MESA: ${esc(s.actual.name)}</b><span>${s.actual.tipo} · ${s.actual.coins}${s.actual.esperando ? ' · esperando respuesta' : ''}</span></div>` : '') +
     s.cola.map(e => `<div class="q"><span>${esc(e.name)}</span><span>${e.tipo === 'voto' ? e.coins : e.tipo}</span></div>`).join('') +
     (s.enCola > s.cola.length ? `<small>+ ${s.enCola - s.cola.length} más</small>` : '') || '<small>Cola vacía.</small>';

@@ -40,6 +40,9 @@ Cada `git push` redepliega; los votos no se pierden porque viven en el navegador
   El espectador contesta con el partido: `pp`, `vox`, `psoe`, `frente amplio` (también `frente`).
 - Voto en blanco: si contesta `blanco`, se le ve meter un papel en blanco en el sobre y echarlo en una urna cualquiera.
   No suma a ningún partido ni sale en el escrutinio: solo se cuenta en la pantalla del ordenador («En blanco: N»).
+- Voto nulo: si contesta `nulo`, si nombra dos opciones en el mismo mensaje («pp y vox»), o si no se decide y pulsas
+  «Siguiente». El presidente estampa NULO en la papeleta y la tira a la papelera de la mesa. Igual que el blanco, solo se
+  cuenta en el ordenador («Nulos: N»).
 - Al llegar el reloj a cero **no pasa solo**: espera a «Siguiente». Con `?auto` en la dirección pasa solo.
 - Mientras una urna está robada no se puede votar ni actuar sobre ella. Si nadie llama a la policía,
   vuelve una urna vacía y ese partido empieza de cero.

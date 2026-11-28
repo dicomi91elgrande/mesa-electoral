@@ -100,6 +100,7 @@ const sfx = {
   tictac() { tono(750, .03, { tipo: 'square', vol: .018 }); },
   tiempo() { tono(220, .55, { tipo: 'sawtooth', vol: .1, f2: 185, filtro: 1200 }); tono(233, .55, { tipo: 'sawtooth', vol: .08, filtro: 1200 }); },
   pop() { tono(480, .1, { f2: 920, vol: .07 }); },
+  sello() { tono(90, .16, { f2: 45, vol: .3 }); soplo(.07, { tipo: 'lowpass', f: 700, vol: .16 }); },
   moneda() { tono(1568, .08, { tipo: 'square', vol: .045 }); tono(2093, .3, { tipo: 'square', vol: .045, t: .07 }); },
   paso(v = 1) { soplo(.07, { tipo: 'lowpass', f: 240, vol: .1 * v, seco: true }); },
   hack() { for (let i = 0; i < 14; i++) tono(200 + Math.random() * 1800, .07, { tipo: 'sawtooth', vol: .07, t: i * .06 }); soplo(1.1, { f: 200, f2: 4000, vol: .05, q: 4 }); },
@@ -325,6 +326,7 @@ scene.add(sol); sol.target.position.set(0, 0, -5); scene.add(sol.target);
 const PUERTA = { x: 3.2, z: -9.2 };
 const MESA = { x: 0.15, z: -2.5 };
 const URNA_Z = -1.45, MESA_Y = 0.785;
+const NULOS = { x: 1.3, z: -1.02 };       // papelera de votos nulos
 
 (function sala() {
   // suelo de baldosas
@@ -429,6 +431,13 @@ const URNA_Z = -1.45, MESA_Y = 0.785;
   const sello = new THREE.Mesh(new THREE.CylinderGeometry(.03, .04, .09, 14), mat('#3a2a1c')); sello.castShadow = true; en(sello, -.6, MESA_Y + .045, -1.03);
   en(new THREE.Mesh(new THREE.CylinderGeometry(.035, .035, .2, 16), new THREE.MeshPhysicalMaterial({ color: '#bfe6ff', transparent: true, opacity: .45, roughness: .05, clearcoat: 1, envMapIntensity: 2 })), 1.55, MESA_Y + .1, -1.15);
   en(new THREE.Mesh(new THREE.CylinderGeometry(.02, .02, .03, 12), mat('#2f6fd0')), 1.55, MESA_Y + .215, -1.15);
+
+  // papelera de votos nulos, sobre la mesa
+  const cubo = new THREE.Mesh(new THREE.CylinderGeometry(.1, .08, .17, 24, 1, true), mat('#8f1d1d', { roughness: .5, side: THREE.DoubleSide })); cubo.castShadow = true;
+  en(cubo, NULOS.x, MESA_Y + .085, NULOS.z);
+  en(new THREE.Mesh(new THREE.CylinderGeometry(.08, .08, .01, 24), mat('#5c1010')), NULOS.x, MESA_Y + .006, NULOS.z);
+  const rot = cartel(.15, .05, lienzo(256, 86, (g, w, h) => { g.fillStyle = '#fff'; g.fillRect(0, 0, w, h); g.fillStyle = '#8f1d1d'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = '900 60px Arial'; g.fillText('NULOS', w / 2, h / 2 + 3); }), true);
+  en(rot, NULOS.x - .012, MESA_Y + .095, NULOS.z + .1).rotation.y = -.12;
 
   // mesa del presidente
   en(box(4.0, .06, 1.0, '#ffffff', { ...MADERA, map: madera('#b9895a', '#6e4a28', 2) }), -0.2, MESA_Y - .03, -1.4);
@@ -785,7 +794,7 @@ let robos = [];           // [{party, e, fin, resuelto, salida}]
 let fase = 'mesa';        // mesa | conteo | resultados
 let pedirConteo = false, cerrarResultados = null, nSeq = 0;
 let hackHasta = 0, camFoco = null;
-let blancos = 0;                  // votos en blanco: solo se ven en el ordenador de la mesa
+let blancos = 0, nulos = 0;       // votos en blanco y nulos: solo se ven en el ordenador de la mesa
 let gratisUsados = new Set();     // quién ha gastado ya su voto gratis en estas elecciones
 let especiales = {};
 const sse = { boot: '', last: 0 };
@@ -828,7 +837,7 @@ function volcar() {
     const pend = actual && !actual.cerrado ? [actual.e, ...cola] : cola;
     try {
       localStorage.setItem(CLAVE, JSON.stringify({
-        votos, blancos, cola: pend.slice(0, 300), nSeq, boot: sse.boot, last: sse.last, gratis: [...gratisUsados].slice(-3000),
+        votos, blancos, nulos, cola: pend.slice(0, 300), nSeq, boot: sse.boot, last: sse.last, gratis: [...gratisUsados].slice(-3000),
         robos: robos.filter(r => !r.resuelto).map(r => ({ party: r.party, e: r.e, queda: Math.max(1, r.fin - T) })),
       }));
     } catch { /* almacenamiento lleno o bloqueado */ }
@@ -840,7 +849,7 @@ function volcar() {
       body: JSON.stringify({
         action: 'state',
         state: {
-          votos, blancos, fase, enCola: cola.length,
+          votos, blancos, nulos, fase, enCola: cola.length,
           actual: actual ? { name: actual.e.name, tipo: actual.e.tipo, coins: actual.e.coins, esperando: !!espera } : null,
           cola: cola.slice(0, 15).map(e => ({ name: e.name, coins: e.coins, tipo: e.tipo })),
           robos: robos.filter(r => !r.resuelto).map(r => ({ party: r.party, name: r.e.name, queda: Math.ceil(r.fin - T) })),
@@ -856,7 +865,7 @@ function cargar() {
     const d = JSON.parse(localStorage.getItem(CLAVE) || 'null');
     if (!d || Q.has('nuevo')) return;
     for (const p of PARTIDOS) votos[p.id] = Math.max(0, +d.votos?.[p.id] || 0);
-    blancos = Math.max(0, +d.blancos || 0);
+    blancos = Math.max(0, +d.blancos || 0); nulos = Math.max(0, +d.nulos || 0);
     cola = (d.cola || []).filter(e => e && e.uid && e.tipo); nSeq = +d.nSeq || cola.length;
     sse.boot = d.boot || ''; sse.last = +d.last || 0; gratisUsados = new Set(d.gratis || []);
     for (const r of d.robos || []) {
@@ -959,7 +968,8 @@ function pintarPantalla() {
       g.fillStyle = 'rgba(255,255,255,.14)'; g.fillRect(200, y - 13, 296, 26); g.fillStyle = p.color; g.fillRect(200, y - 13, 296 * votos[p.id] / max, 26);
     });
     g.fillStyle = '#cfe0ff';
-    textoAjustado(g, `En cola: ${cola.length}  ·  Votos: ${fmt(PARTIDOS.reduce((t, p) => t + votos[p.id], 0))}  ·  En blanco: ${fmt(blancos)}`, 16, 284, 480, 27, '700');
+    textoAjustado(g, `En cola: ${cola.length}  ·  Votos: ${fmt(PARTIDOS.reduce((t, p) => t + votos[p.id], 0))}`, 16, 263, 480, 25, '700');
+    textoAjustado(g, `En blanco: ${fmt(blancos)}  ·  Nulos: ${fmt(nulos)}`, 16, 295, 480, 25, '700');
   }
   pantallaTex.needsUpdate = true;
 }
@@ -998,7 +1008,7 @@ function pintarPregunta() {
   const e = actual.e;
   $('p-quien').textContent = e.tipo === 'voto' ? `${e.name} · ${fmt(e.coins)} ${e.coins === 1 ? 'voto' : 'votos'}` : e.name;
   $('p-titulo').textContent = espera.titulo;
-  $('p-op').innerHTML = OPCIONES() + (e.tipo === 'voto' ? ' <span class="p" style="background:#f4f4f4;color:#222">EN BLANCO</span>' : '');
+  $('p-op').innerHTML = OPCIONES() + (e.tipo === 'voto' ? ' <span class="p" style="background:#f4f4f4;color:#222">EN BLANCO</span> <span class="p" style="background:#7a1010">NULO</span>' : '');
 }
 function esperarRespuesta(e, validar, titulo) {
   return new Promise(res => {
@@ -1013,7 +1023,7 @@ function esperarRespuesta(e, validar, titulo) {
   });
 }
 const libre = party => {
-  if (party === 'blanco') return actual && actual.e.tipo === 'voto' ? null : 'Eso no es una urna. Elige un partido.';
+  if (party === 'blanco' || party === 'nulo' || party === 'doble') return actual && actual.e.tipo === 'voto' ? null : 'Eso no es una urna. Elige un partido.';
   return urnas[party].robada ? `La urna de ${etq(party)} ha sido robada. Elige otra.` : null;
 };
 const OPCIONES = () => PARTIDOS.filter(p => !urnas[p.id].robada).map(p => etq(p.id)).join(' ');
@@ -1051,9 +1061,10 @@ async function turnoVoto(e, p) {
   decir('Gracias. ¿A quién quiere votar?', 3);
   await sleep(.35);
   const r = await esperarRespuesta(e, libre, 'Pon en el chat para quién va tu voto');
-  if (!r) { if (!actual.devolver) { decir('No se decide… ¡Siguiente!', 2.5); bocadillo(p, '…', 1.5); } return; }
+  if (!r) { if (!actual.devolver) { actual.cerrado = true; await votoNulo(e, p, 'tiempo'); } return; }      // no se decide: voto nulo
   actual.cerrado = true;
   if (r === 'blanco') return votoEnBlanco(e, p);
+  if (r === 'nulo' || r === 'doble') return votoNulo(e, p, r);
   const u = urnas[r];
   bocadillo(p, `¡${P[r].nombre}!`, 2); decir(`<b>${fmt(e.coins)}</b> ${e.coins === 1 ? 'voto' : 'votos'} para ${etq(r)}`, 3.5);
   await mover(p, u.x, -2.3, 2.4); await girar(p, 0);
@@ -1093,6 +1104,45 @@ async function votoEnBlanco(e, p) {
   camFoco = { x: -1.5, y: 1.2, z: -1.3, hasta: T + 2 };          // mirada al ordenador, donde se apunta
   p.userData.pose[1] = null;
   await sleep(.4);
+}
+
+// Voto nulo: el presidente estampa NULO en la papeleta y la tira a la papelera. Solo se cuenta en el ordenador.
+let nuloTex = null;
+async function votoNulo(e, p, motivo) {
+  const frase = { tiempo: 'No se decide… <b>voto nulo</b>.', doble: '¡Dos papeletas en el mismo sobre! <b>Voto nulo</b>.', nulo: 'Papeleta tachada: <b>voto nulo</b>.' }[motivo];
+  decir(frase, 4.5); bocadillo(p, motivo === 'tiempo' ? '🤷' : motivo === 'doble' ? '¿Las dos no valen?' : 'Nulo 😈', 2.4);
+  p.userData.pose = [-.5, -.5]; p.userData.abre = [-.7, .7];                    // se encoge de hombros
+  const hoja = new THREE.Group(); scene.add(hoja);
+  en(box(.21, .004, .15, '#fffef4', { roughness: .6 }), 0, 0, 0, hoja);
+  const sitio = new THREE.Vector3(.42, MESA_Y + .012, -1.13), desde = new THREE.Vector3(p.position.x, 1.3, p.position.z + .45);
+  camFoco = { x: .6, y: .86, z: -1.1, hasta: T + 3.1 };
+  sfx.sobre();
+  await tween(.55, k => { hoja.position.lerpVectors(desde, sitio, k); hoja.position.y += Math.sin(Math.PI * k) * .35; hoja.rotation.y = .25 * k; });
+  // el sello baja, golpea y deja la marca
+  const sello = new THREE.Group(); scene.add(sello);
+  en(new THREE.Mesh(new THREE.CylinderGeometry(.045, .055, .05, 18), mat('#3a2a1c')), 0, .025, 0, sello);
+  en(new THREE.Mesh(new THREE.CylinderGeometry(.02, .024, .1, 14), mat('#5a3d26')), 0, .1, 0, sello); en(esfera(.032, '#5a3d26'), 0, .16, 0, sello);
+  const arriba = sitio.clone(); arriba.y += .32;
+  await tween(.28, k => { sello.position.lerpVectors(arriba, sitio, k * k); }, lin);
+  sfx.sello();
+  nuloTex = nuloTex || lienzo(256, 128, (g, w, h) => {
+    g.clearRect(0, 0, w, h); g.strokeStyle = g.fillStyle = '#c1121f'; g.lineWidth = 10; g.strokeRect(10, 10, w - 20, h - 20);
+    g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = '900 78px Arial'; g.fillText('NULO', w / 2, h / 2 + 4);
+  });
+  const marca = new THREE.Mesh(new THREE.PlaneGeometry(.16, .08), new THREE.MeshBasicMaterial({ map: nuloTex, transparent: true, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 }));
+  marca.rotation.set(-Math.PI / 2, 0, .2); en(marca, 0, .004, 0, hoja);
+  await sleep(.12);
+  await tween(.3, k => { sello.position.lerpVectors(sitio, arriba, k); });
+  scene.remove(sello);
+  await sleep(.75);
+  // arrugada y a la papelera
+  const boca = new THREE.Vector3(NULOS.x, MESA_Y + .1, NULOS.z);
+  await tween(.55, k => { hoja.position.lerpVectors(sitio, boca, k); hoja.position.y += Math.sin(Math.PI * k) * .3; hoja.scale.setScalar(1 - .65 * k); hoja.rotation.set(k * 5, k * 4, k * 3); }, lin);
+  scene.remove(hoja);
+  nulos += e.coins; pantallaT = 0; guardar(); sfx.mal();
+  flota(`+${fmt(e.coins)} ${e.coins === 1 ? 'nulo' : 'nulos'}`, NULOS.x, MESA_Y + .5, NULOS.z, '#ff7b7b');
+  p.userData.pose = [null, null]; p.userData.abre = [null, null];
+  await sleep(.5);
 }
 
 async function turnoPucherazo(e, p) {
@@ -1226,7 +1276,7 @@ async function conteo() {
     fila.children[3].textContent = total ? (v / total * 100).toFixed(1).replace('.', ',') + ' %' : '';
     votos[p.id] = 0; await cerrarTapa(u);
   }
-  blancos = 0;
+  blancos = 0; nulos = 0;
   guardar();
   const orden = [...PARTIDOS].sort((a, b) => final[b.id] - final[a.id]);
   const g = $('ganador');
@@ -1290,7 +1340,7 @@ function onJoin(j) {
   sfx.pop(); ordenar(); pintarCola(); guardar();
 }
 function onChat(c) {
-  if (!c || !(P[c.party] || c.party === 'blanco')) return;
+  if (!c || !(P[c.party] || ['blanco', 'nulo', 'doble'].includes(c.party))) return;
   if (espera && espera.uid === c.uid) espera.responder(c.party);
   else if (actual && actual.e.uid === c.uid && !actual.cerrado) actual.previa = c.party;
 }
@@ -1433,7 +1483,7 @@ function cuadro(ahora) {
 window.mesa = {
   regalo: (name, coins = 1, tipo = 'voto', img = '') => onGift({ uid: String(name).toLowerCase().replace(/\s+/g, ''), name, img, coins, tipo }),
   yo: (name, img = '') => onJoin({ uid: String(name).toLowerCase().replace(/\s+/g, ''), name, img }),
-  // party: 'pp', 'vox', 'psoe', 'fa' o 'blanco'
+  // party: 'pp', 'vox', 'psoe', 'fa', 'blanco', 'nulo' o 'doble'
   chat: (name, party) => onChat({ uid: String(name).toLowerCase().replace(/\s+/g, ''), party }),
   cmd: onCmd,
   audio: () => ({ estado: ac && ac.state, ajustes: { ...AJ }, compas: MUS.i }),
@@ -1448,7 +1498,7 @@ window.mesa = {
     return this.estado();
   },
   estado: () => ({
-    T: +T.toFixed(1), fase, votos: { ...votos }, blancos, cola: cola.map(e => `${e.name}:${e.coins}:${e.tipo}`),
+    T: +T.toFixed(1), fase, votos: { ...votos }, blancos, nulos, cola: cola.map(e => `${e.name}:${e.coins}:${e.tipo}`),
     actual: actual && `${actual.e.name}:${actual.e.tipo}`, esperando: espera && +(espera.fin - T).toFixed(1),
     robos: robos.map(r => `${r.party}:${Math.ceil(r.fin - T)}${r.resuelto ? ':resuelto' : ''}`), sub: $('sub').textContent,
   }),

@@ -119,14 +119,14 @@ def clean_img(img):
 
 
 def party_of(text):
-    """Primer partido que aparece en el comentario, o None."""
+    """Qué vota el comentario: un partido, 'blanco', 'nulo' (lo dice, o nombra dos opciones a la vez) o None."""
     s = plain(text)[:200]
-    best = None
-    for pid, pat in PARTIDOS:
-        m = re.search(pat, s)
-        if m and (best is None or m.start() < best[0]):
-            best = (m.start(), pid)
-    return best[1] if best else None
+    if re.search(r'\bnulo\b', s):
+        return 'nulo'
+    found = [pid for pid, pat in PARTIDOS if re.search(pat, s)]
+    if len(found) > 1:
+        return 'doble'                      # dos papeletas en el mismo sobre
+    return found[0] if found else None
 
 
 def wants_in(text):
