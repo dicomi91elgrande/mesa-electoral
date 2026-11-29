@@ -50,6 +50,9 @@ Cada `git push` redepliega; los votos no se pierden porque viven en el navegador
 - Interventores: quien más votos le ha dado a cada partido en las elecciones en curso se queda en la sala como su
   interventor, vestido del color del partido y con la acreditación al cuello, merodeando por el lado izquierdo.
   Si otro le supera, le sustituye. Se marchan con el conteo final, o si su urna vuelve a cero tras un atraco.
+- Cola larga (modo rápido, automático): con 8 o más esperando, quien ya escribió su partido en el chat vota sin DNI ni
+  pregunta; los de `yo` que no lo hicieron tienen 10 s y si no contestan pasan solos (nulo). Con más de 40, los últimos
+  de la cola que ya eligieron partido votan «por correo» en grupos, sin pasar por la mesa.
 - Al llegar el reloj a cero **no pasa solo**: espera a «Siguiente». Con `?auto` en la dirección pasa solo.
 - Mientras una urna está robada no se puede votar ni actuar sobre ella. Si nadie llama a la policía,
   vuelve una urna vacía y ese partido empieza de cero.
