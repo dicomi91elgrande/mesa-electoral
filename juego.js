@@ -1002,10 +1002,10 @@ function pintarHud() {
   const r = $('reloj');
   if (espera) {
     const q = espera.fin - T, s = Math.max(0, Math.ceil(q)), txt = q <= 0 ? '¡TIEMPO!' : String(s);
-    $('pregunta').classList.add('on'); r.classList.toggle('poco', q <= 5); r.classList.toggle('fin', q <= 0);
+    $('pregunta').classList.add('on'); $('hud').classList.add('preguntando'); r.classList.toggle('poco', q <= 5); r.classList.toggle('fin', q <= 0);
     r.style.setProperty('--p', clamp(q / espera.dur * 100, 0, 100) + '%');
     if (txt !== relojVisto) { relojVisto = txt; $('reloj-n').textContent = txt; if (q <= 0) sfx.tiempo(); else if (q <= 5) sfx.tic(); else sfx.tictac(); }
-  } else if (relojVisto !== '') { relojVisto = ''; $('pregunta').classList.remove('on'); }
+  } else if (relojVisto !== '') { relojVisto = ''; $('pregunta').classList.remove('on'); $('hud').classList.remove('preguntando'); }
   // avisos de atraco
   const act = robos.filter(x => !x.resuelto), mits = mitines.filter(m => T < m.fin);
   const firma = act.map(x => x.party + Math.ceil(x.fin - T)).join() + '|' + mits.map(m => m.party + Math.ceil(m.fin - T)).join();
