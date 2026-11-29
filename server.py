@@ -35,8 +35,8 @@ BOOT = str(int(time.time()))
 
 # Regalos con efecto especial (nombre del regalo sin espacios ni mayúsculas). Cámbialos aquí.
 ESPECIALES = {
-    'ciberataque': ['confetti', 'confeti'],
-    'mitin': ['supergg'],
+    'ciberataque': ['mishkabear', 'mishka', 'ositomishka'],
+    'mitin': ['confetti', 'confeti'],
     'pucherazo': ['moneygun', 'pistoladedinero'],
     'atraco': ['galaxy', 'galaxia'],
     'policia': ['giraffe', 'gerrythegiraffe', 'jirafa'],

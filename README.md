@@ -30,8 +30,8 @@ Cada `git push` redepliega; los votos no se pierden porque viven en el navegador
 | --- | --- |
 | Comentar `yo` | Entra en la cola gratis con 1 voto, una vez por elecciones (hasta el siguiente conteo). |
 | Cualquiera | Entra en la cola para votar. 1 moneda = 1 voto. Si regala más mientras espera, se suma. |
-| Confetti | **Ciberataque**: el ordenador sale hackeado y un partido al azar gana o pierde 50 votos. |
-| Super GG | **Mitin**: elige partido por el chat y sus votos valen doble durante 2 minutos (temporizador en pantalla). Otro mitin del mismo partido suma 2 minutos más. |
+| Mishka Bear | **Ciberataque**: el ordenador sale hackeado y un partido al azar gana o pierde 50 votos. |
+| Confetti | **Mitin**: elige partido por el chat y sus votos valen doble durante 2 minutos (temporizador en pantalla). Otro mitin del mismo partido suma 2 minutos más. |
 | Money Gun | **Pucherazo**: soborna al presidente y elige de qué urna se quitan 500 votos. |
 | Galaxy | **Atraco**: elige una urna y se la lleva. 60 s para que alguien llame a la policía. |
 | Giraffe | **Policía**: si hay un atraco en marcha, detienen al ladrón y la urna vuelve con sus votos. Sin atraco, vota como un regalo normal. |
