@@ -91,6 +91,10 @@ los comentarios que no sirven y reenvía el resto a Render en bloques.
 
 - Arrancar: `iniciar-relay.bat` (o `python relay.py`). Estado: http://127.0.0.1:3231/
 - En Interactive, las acciones `Mesa chat` y `Mesa regalo` deben apuntar a `http://127.0.0.1:3231/webhook`.
+- En Interactive, `Mesa chat` va en la Pantalla 2 y `Mesa regalo` en la Pantalla 1: cada pantalla tiene su propia cola,
+  así un comentario no espera detrás de una ráfaga de regalos.
+- Medido contra Render con 50 usuarios mandando 150 rosas por segundo: el comentario de quien vota llega en unos
+  0,35 s (peor caso 0,5 s). No incluye lo que tarden TikTok e Interactive en entregar el evento.
 - Si el repetidor no está abierto, Interactive no entrega nada: o se arranca antes del directo, o se vuelve a poner
   la dirección de Render en las dos acciones.
 
