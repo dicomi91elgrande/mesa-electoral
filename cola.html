@@ -29,6 +29,7 @@
   .f.ahora { background: linear-gradient(90deg, #b98900, #e0a800); color: #10151f; }
   .f.ahora span, .f.ahora .pos { color: #10151f; } .f.ahora img { border-color: #10151f; }
   .f.ahora .pos { font-size: calc(2.7 * var(--u)); letter-spacing: .03em; width: calc(15 * var(--u)); }
+  .f.t-mitin:not(.ahora) { background: rgba(150,105,0,.94); }
   .f.t-pucherazo:not(.ahora) { background: rgba(28,110,52,.92); } .f.t-atraco:not(.ahora) { background: rgba(160,24,24,.94); }
   .mas, .vacia { text-align: center; font-size: calc(4 * var(--u)); background: rgba(10,16,28,.8); border-radius: calc(1.6 * var(--u)); padding: calc(1.4 * var(--u)); }
   .vacia b { color: #ffd75a; }
@@ -64,7 +65,7 @@ function foto(img) {
   img.onerror = () => { paso++; if (paso === 1 && url) img.src = '/avatar?u=' + encodeURIComponent(url); else { img.onerror = null; img.src = inicial(nombre); } };
   img.src = url || inicial(nombre);
 }
-const votos = e => e.tipo === 'voto' ? fmt(e.coins) + (e.coins === 1 ? ' voto' : ' votos') : e.tipo === 'atraco' ? '🔫 ATRACO' : '💰 PUCHERAZO';
+const votos = e => e.tipo === 'voto' ? fmt(e.coins) + (e.coins === 1 ? ' voto' : ' votos') : e.tipo === 'atraco' ? '🔫 ATRACO' : e.tipo === 'mitin' ? '📣 MITIN' : '💰 PUCHERAZO';
 let firma = '';
 function pintar(s) {
   if (!s) return;

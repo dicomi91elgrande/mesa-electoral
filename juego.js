@@ -15,6 +15,7 @@ const CFG = {
   decidir: +Q.get('t') || 20,     // segundos para contestar
   atraco: +Q.get('atraco') || 60, // segundos para llamar a la policía
   ciber: 50, pucherazo: 500,
+  mitin: +Q.get('mitin') || 120,  // segundos que dura un mitin (votos dobles)
   dni: +Q.get('dni') || 5,        // segundos que se ve el DNI en grande
   auto: Q.has('auto'),            // ?auto : al acabar el reloj pasa solo al siguiente
   demo: Q.has('demo') || location.protocol === 'file:',
@@ -257,6 +258,15 @@ function pistola() {
   const gatillo = box(.008, .008, .026, '#111', ACERO); gatillo.rotation.x = -.35; en(gatillo, 0, -.046, .006, g);
   en(box(.006, .012, .01, '#111'), 0, -.185, .088, g); en(box(.02, .01, .01, '#111'), 0, .02, .088, g);          // punto de mira y alza
   en(box(.012, .02, .02, '#191a1e', ACERO), 0, .034, .058, g);                                                  // martillo
+  return g;
+}
+// megáfono para la mano: la boca ancha mira hacia -Y (hacia donde apuntan los dedos)
+function megafono() {
+  const g = new THREE.Group();
+  const cono = new THREE.Mesh(new THREE.CylinderGeometry(.03, .1, .22, 24, 1, true), mat('#f4f4f4', { roughness: .4, side: THREE.DoubleSide })); en(cono, 0, -.14, 0, g);
+  const aro = new THREE.Mesh(new THREE.TorusGeometry(.1, .012, 8, 26), mat('#d11f2e', { roughness: .4 })); aro.rotation.x = Math.PI / 2; en(aro, 0, -.25, 0, g);
+  en(new THREE.Mesh(new THREE.CylinderGeometry(.036, .036, .07, 18), mat('#d11f2e', { roughness: .4 })), 0, 0, 0, g);
+  en(box(.03, .04, .1, '#2a2a30'), 0, -.03, -.06, g);
   return g;
 }
 function mano(piel) {
@@ -516,7 +526,8 @@ const ROPA = ['#d9534f', '#3f7fbf', '#e0a030', '#4caf7a', '#8e6bbf', '#e8e4da', 
 const PANT = ['#2d3a55', '#3a3a3a', '#5b4a3a', '#274060', '#6b6f78', '#1f2a2a'];
 const PELO = ['#2a1a10', '#111', '#6b4423', '#c9a04e', '#8a8a8a', '#a2401f'];
 const personas = new Set();
-function crearPersona(tipo = 'votante') {
+const acreditaciones = {};
+function crearPersona(tipo = 'votante', op = {}) {
   const g = new THREE.Group();
   const u = g.userData = {
     piernas: [], rodillas: [], brazos: [], codos: [], codo: [null, null], abre: [null, null], pose: [null, null], ojos: [], cabeza: null,
@@ -524,9 +535,9 @@ function crearPersona(tipo = 'votante') {
   };
   const P1 = { roughness: .62 }, T1 = { roughness: .92 }, voto = tipo === 'votante';
   const piel = pick(PIEL);
-  let camisa = pick(ROPA), pant = pick(PANT);
+  let camisa = op.color || pick(ROPA), pant = pick(PANT);
   // estilo: forma de vestir y de peinarse
-  let prenda = voto ? pick(['camiseta', 'camiseta', 'rayas', 'chaqueta', 'sudadera', 'vestido', 'camisa']) : 'camisa';
+  let prenda = op.color ? pick(['chaqueta', 'sudadera', 'camisa', 'camiseta']) : voto ? pick(['camiseta', 'camiseta', 'rayas', 'chaqueta', 'sudadera', 'vestido', 'camisa']) : 'camisa';
   let manga = prenda === 'camiseta' || prenda === 'rayas' || prenda === 'vestido' ? Math.random() < .3 : true;
   if (tipo === 'ladron') camisa = pant = '#17171b';
   if (tipo === 'corrupto') camisa = pant = '#1d2536';
@@ -578,6 +589,20 @@ function crearPersona(tipo = 'votante') {
     const capucha = esfera(.13, camisa, T1); capucha.scale.set(1.15, .8, .7); en(capucha, 0, 1.5, -.11, g);
     en(box(.2, .1, .02, camisa, { roughness: 1 }), 0, 1.03, frente - .01, g);
     for (const s of [-1, 1]) en(capsula(.006, .12, '#f1f1f1'), s * .04, 1.36, frente, g);
+  }
+
+  if (op.acreditacion) {                                         // interventor: cinta al cuello y tarjeta del partido
+    const pt = op.acreditacion;
+    for (const s of [-1, 1]) { const c = box(.016, .3, .008, '#f4f4f4'); c.rotation.z = s * .2; en(c, s * .038, 1.345, frente + .008, g); }
+    acreditaciones[pt.id] = acreditaciones[pt.id] || lienzo(128, 168, (c, w, h) => {
+      c.fillStyle = '#fff'; c.fillRect(0, 0, w, h); c.fillStyle = pt.color; c.fillRect(0, 0, w, 52);
+      c.fillStyle = '#fff'; c.textAlign = 'center'; c.textBaseline = 'middle'; textoAjustado(c, pt.nombre, w / 2, 28, w - 12, 34, '900');
+      c.fillStyle = '#1a1a1a'; c.font = '800 15px Arial'; c.fillText('INTERVENTOR', w / 2, 72);
+      c.fillStyle = pt.color; c.beginPath(); c.arc(w / 2, 108, 22, 0, 7); c.fill(); c.fillRect(w / 2 - 30, 132, 60, 26);
+    });
+    en(box(.115, .15, .008, '#ffffff'), 0, 1.15, frente + .016, g);
+    en(cartel(.108, .142, acreditaciones[pt.id]), 0, 1.15, frente + .0215, g);
+    en(box(.03, .02, .012, '#9aa3ad', { metalness: .8, roughness: .3 }), 0, 1.235, frente + .018, g);
   }
 
   // cabeza (grupo aparte para poder girarla)
@@ -685,9 +710,14 @@ async function salir(p, vel = 2.8) {
 function animarPersonas(dt) {
   for (const p of personas) {
     const u = p.userData;
+    if (u.paseo && T >= (u.sigPaseo || 0)) {                // interventor: merodea por el lado izquierdo de la sala
+      u.sigPaseo = T + 4 + Math.random() * 7;
+      u.destino = { x: -4.4 + Math.random() * 3.3, z: -8 + Math.random() * 4.6, rot: .2 + Math.random() * 1.1 };
+    }
     if (u.destino) {                                       // quien espera en la fila camina solo hasta su hueco
       const dx = u.destino.x - p.position.x, dz = u.destino.z - p.position.z, d = Math.hypot(dx, dz);
-      if (d > .06) { const v = Math.min(d, 2.4 * dt); p.position.x += dx / d * v; p.position.z += dz / d * v; u.rot = Math.atan2(dx, dz); u.mov = true; u.vel = 2.4; }
+      const vel = u.paseo ? 1.15 : 2.4;
+      if (d > .06) { const v = Math.min(d, vel * dt); p.position.x += dx / d * v; p.position.z += dz / d * v; u.rot = Math.atan2(dx, dz); u.mov = true; u.vel = vel; }
       else if (u.mov) { u.mov = false; u.rot = u.destino.rot; }
     }
     const cierra = ((T + u.fase0) % u.cada) < .12 ? .12 : 1;
@@ -794,6 +824,31 @@ let robos = [];           // [{party, e, fin, resuelto, salida}]
 let fase = 'mesa';        // mesa | conteo | resultados
 let pedirConteo = false, cerrarResultados = null, nSeq = 0;
 let hackHasta = 0, camFoco = null;
+let mitines = [];                 // [{party, name, fin}]  votos dobles para ese partido hasta `fin`
+const aportes = { pp: {}, vox: {}, psoe: {}, fa: {} };   // partido -> uid -> {name, img, coins, n}: quién le ha dado más votos
+const interv = {};                // partido -> {uid, p}: su interventor, que merodea por la sala
+const mitinDe = party => mitines.find(m => m.party === party && T < m.fin);
+function apuntar(party, e, n) {
+  const a = aportes[party][e.uid] = aportes[party][e.uid] || { name: e.name, img: e.img, coins: 0, n: ++nSeq };
+  a.coins += n; a.name = e.name;
+  revisarInterventores(true);
+}
+// El interventor de cada partido es quien más votos le ha dado en estas elecciones.
+function revisarInterventores(avisar) {
+  for (const pt of PARTIDOS) {
+    const top = Object.entries(aportes[pt.id]).sort((a, b) => b[1].coins - a[1].coins || a[1].n - b[1].n)[0];
+    const cur = interv[pt.id];
+    if (cur && (!top || top[0] !== cur.uid)) { cur.p.userData.paseo = false; cur.p.userData.destino = null; salir(cur.p, 2.2); delete interv[pt.id]; }
+    if (top && !interv[pt.id]) {
+      const p = crearPersona('votante', { color: pt.color, acreditacion: pt });
+      p.position.set(PUERTA.x, 0, PUERTA.z - 1.2 - Math.random()); scene.add(p);
+      etiquetar(p, '🎖 ' + top[1].name).el.style.background = pt.color;
+      p.userData.paseo = true;
+      interv[pt.id] = { uid: top[0], p };
+      if (avisar) toast(`🎖 <b>${esc(top[1].name)}</b> es el nuevo interventor de ${etq(pt.id)}`, '', 5);
+    }
+  }
+}
 let blancos = 0, nulos = 0;       // votos en blanco y nulos: solo se ven en el ordenador de la mesa
 let gratisUsados = new Set();     // quién ha gastado ya su voto gratis en estas elecciones
 let especiales = {};
@@ -839,6 +894,8 @@ function volcar() {
       localStorage.setItem(CLAVE, JSON.stringify({
         votos, blancos, nulos, cola: pend.slice(0, 300), nSeq, boot: sse.boot, last: sse.last, gratis: [...gratisUsados].slice(-3000),
         robos: robos.filter(r => !r.resuelto).map(r => ({ party: r.party, e: r.e, queda: Math.max(1, r.fin - T) })),
+        mitines: mitines.filter(m => T < m.fin).map(m => ({ party: m.party, name: m.name, queda: m.fin - T })),
+        aportes: Object.fromEntries(PARTIDOS.map(pt => [pt.id, Object.fromEntries(Object.entries(aportes[pt.id]).sort((a, b) => b[1].coins - a[1].coins).slice(0, 15))])),
       }));
     } catch { /* almacenamiento lleno o bloqueado */ }
   }
@@ -868,6 +925,8 @@ function cargar() {
     blancos = Math.max(0, +d.blancos || 0); nulos = Math.max(0, +d.nulos || 0);
     cola = (d.cola || []).filter(e => e && e.uid && e.tipo); nSeq = +d.nSeq || cola.length;
     sse.boot = d.boot || ''; sse.last = +d.last || 0; gratisUsados = new Set(d.gratis || []);
+    for (const m of d.mitines || []) if (P[m.party]) mitines.push({ party: m.party, name: m.name, fin: T + (+m.queda || 10) });
+    for (const pt of PARTIDOS) Object.assign(aportes[pt.id], (d.aportes || {})[pt.id] || {});
     for (const r of d.robos || []) {
       if (!urnas[r.party] || urnas[r.party].robada) continue;
       urnas[r.party].robada = true; urnas[r.party].g.visible = false;
@@ -877,7 +936,7 @@ function cargar() {
 }
 
 // ------------------------------------------------------------------ HUD
-const ICONO = { voto: '🗳️', pucherazo: '💰', atraco: '🔫' };
+const ICONO = { voto: '🗳️', pucherazo: '💰', atraco: '🔫', mitin: '📣' };
 function pintarCola() {
   const fila = (e, ahora) => `<div class="q t-${e.tipo}${ahora ? ' ahora' : ''}"><img data-u="${esc(e.img || '')}" data-n="${esc(e.name)}"><b>${esc(e.name)}</b>` +
     `<span>${e.tipo === 'voto' ? (e.gratis ? '«yo» · ' : '') + fmt(e.coins) + ' 🗳️' : ICONO[e.tipo] + ' ' + e.tipo.toUpperCase()}</span></div>`;
@@ -892,7 +951,7 @@ function pintarCola() {
 }
 function mostrarFicha(e, modo = 'dni') {
   const f = $('ficha'); f.className = modo;
-  $('f-cab').textContent = { dni: 'REINO DE TIKTOK · DOCUMENTO NACIONAL DE IDENTIDAD', pucherazo: '💰 PUCHERAZO · SOBORNO AL PRESIDENTE', atraco: '🔫 ATRACO A MANO ARMADA' }[modo];
+  $('f-cab').textContent = { dni: 'REINO DE TIKTOK · DOCUMENTO NACIONAL DE IDENTIDAD', pucherazo: '💰 PUCHERAZO · SOBORNO AL PRESIDENTE', atraco: '🔫 ATRACO A MANO ARMADA', mitin: '📣 MITIN ELECTORAL' }[modo];
   let h = 0; for (const c of e.uid) h = (h * 31 + c.charCodeAt(0)) >>> 0;
   $('f-num').textContent = modo === 'dni' ? String(h % 100000000).padStart(8, '0') + 'TRWAGMYFPDXBNJZSQVHLCKE'[h % 23] : '';
   foto($('f-foto'), e.img, e.name);
@@ -904,7 +963,7 @@ function mostrarFicha(e, modo = 'dni') {
 }
 function pintarFicha(e, modo = 'dni') {
   $('f-votos').textContent = modo === 'dni' ? fmt(e.coins) + (e.coins === 1 ? ' voto' : ' votos')
-    : modo === 'pucherazo' ? `Quitar ${CFG.pucherazo} votos` : 'Llevarse una urna';
+    : modo === 'pucherazo' ? `Quitar ${CFG.pucherazo} votos` : modo === 'mitin' ? 'Votos dobles 2 min' : 'Llevarse una urna';
 }
 function ocultarFicha() { $('ficha').classList.remove('on'); }
 
@@ -913,9 +972,9 @@ function pintarLeyenda() {
     const i = especiales[tipo];
     return `<div>${i ? `<img src="${esc(i.img)}" referrerpolicy="no-referrer" alt="">` : emoji}<span><b>${esc(i ? i.name : emoji)}</b> ${txt}</span></div>`;
   };
-  $('leyenda').innerHTML = `<div>💬<span>Escribe <b>yo</b> = 1 voto</span></div><div>🎁<span><b>Regalo</b> = 1 voto por moneda y pasas delante</span></div>` +
+  $('leyenda').innerHTML = `<div>💬<span><b>yo</b> = 1 voto</span></div><div>🎁<span><b>Regalo</b> = 1 voto/moneda</span></div>` +
     reg('ciberataque', '💻', `Ciberataque ±${CFG.ciber}`) + reg('pucherazo', '💰', `Pucherazo −${CFG.pucherazo}`) +
-    reg('atraco', '🔫', 'Atraco a una urna') + reg('policia', '🚓', 'Llama a la policía');
+    reg('mitin', '📣', 'Mitin ×2') + reg('atraco', '🔫', 'Atraco') + reg('policia', '🚓', 'Policía');
 }
 
 let relojVisto = '';
@@ -930,6 +989,7 @@ function pintarHud() {
       u.num.textContent = u.robada ? '¡ROBADA!' : fmt(votos[p.id]);
       if (!u.robada) nivelUrna(u, votos[p.id]);
     }
+    u.chip.classList.toggle('doble', !u.robada && !!mitinDe(p.id));
     poner(u.chip, pantalla(u.casa.x, MESA_Y + .52, URNA_Z));
   }
   for (const e of etiquetas) { e.obj.getWorldPosition(v3); poner(e.el, pantalla(v3.x, v3.y + e.dy, v3.z)); }
@@ -942,13 +1002,18 @@ function pintarHud() {
     if (txt !== relojVisto) { relojVisto = txt; $('reloj-n').textContent = txt; if (q <= 0) sfx.tiempo(); else if (q <= 5) sfx.tic(); else sfx.tictac(); }
   } else if (relojVisto !== '') { relojVisto = ''; $('pregunta').classList.remove('on'); }
   // avisos de atraco
-  const act = robos.filter(x => !x.resuelto), firma = act.map(x => x.party + Math.ceil(x.fin - T)).join();
+  const act = robos.filter(x => !x.resuelto), mits = mitines.filter(m => T < m.fin);
+  const firma = act.map(x => x.party + Math.ceil(x.fin - T)).join() + '|' + mits.map(m => m.party + Math.ceil(m.fin - T)).join();
   if (firma !== pintarHud.robos) {
     pintarHud.robos = firma;
     const j = especiales.policia;
     $('robos').innerHTML = act.map(x => `<div class="robo">${j ? `<img src="${esc(j.img)}" referrerpolicy="no-referrer" alt="">` : '🚓'}` +
       `<div>🚨 <b>${esc(x.e.name)}</b> se ha llevado la urna de ${etq(x.party)}<br>Envía <b>${esc(j ? j.name : 'una jirafa')}</b> para llamar a la policía</div>` +
-      `<div class="seg">${Math.max(0, Math.ceil(x.fin - T))}s</div></div>`).join('');
+      `<div class="seg">${Math.max(0, Math.ceil(x.fin - T))}s</div></div>`).join('') +
+      mits.map(m => { const q = Math.max(0, Math.ceil(m.fin - T)), ic = especiales.mitin;
+        return `<div class="robo mitin">${ic ? `<img src="${esc(ic.img)}" referrerpolicy="no-referrer" alt="">` : '📣'}` +
+          `<div>📣 <b>MITIN</b> de ${esc(m.name)}<br>Los votos de ${etq(m.party)} valen <b>DOBLE</b></div>` +
+          `<div class="seg">${Math.floor(q / 60)}:${String(q % 60).padStart(2, '0')}</div></div>`; }).join('');
   }
 }
 
@@ -1036,7 +1101,8 @@ async function atender(e) {
   else {
     p = crearPersona(tipo);
     p.position.set(PUERTA.x + 1.2, 0, PUERTA.z - 2); p.rotation.y = p.userData.rot = -1; scene.add(p);
-    etiquetar(p, e.name, e.tipo === 'voto' ? '' : 'malo');
+    etiquetar(p, e.name, e.tipo === 'voto' || e.tipo === 'mitin' ? '' : 'malo');
+    if (e.tipo === 'mitin') { en(megafono(), 0, -.3, .05, p.userData.codos[1]); p.userData.pose[1] = -1.5; p.userData.codo[1] = -1.25; }
   }
   actual = { e, p }; pintarCola(); guardar();
   const vel = e.tipo === 'atraco' ? 3.6 : 2.9;
@@ -1046,6 +1112,7 @@ async function atender(e) {
   await girar(p, 0);
   if (e.tipo === 'voto') await turnoVoto(e, p);
   else if (e.tipo === 'pucherazo') await turnoPucherazo(e, p);
+  else if (e.tipo === 'mitin') await turnoMitin(e, p);
   else await turnoAtraco(e, p);
   ocultarFicha();
   if (actual.devolver) { cola.push(e); ordenar(); }
@@ -1066,11 +1133,13 @@ async function turnoVoto(e, p) {
   if (r === 'blanco') return votoEnBlanco(e, p);
   if (r === 'nulo' || r === 'doble') return votoNulo(e, p, r);
   const u = urnas[r];
-  bocadillo(p, `¡${P[r].nombre}!`, 2); decir(`<b>${fmt(e.coins)}</b> ${e.coins === 1 ? 'voto' : 'votos'} para ${etq(r)}`, 3.5);
+  const doble = mitinDe(r) ? 2 : 1;
+  bocadillo(p, `¡${P[r].nombre}!`, 2); decir(`<b>${fmt(e.coins * doble)}</b> ${e.coins * doble === 1 ? 'voto' : 'votos'} para ${etq(r)}` + (doble > 1 ? ' <b>(×2 por el mitin)</b>' : ''), 3.5);
   await mover(p, u.x, -2.3, 2.4); await girar(p, 0);
   p.userData.pose[1] = -1.5;
   await meterSobres(p, u, clamp(1 + Math.floor(Math.log2(e.coins + 1)), 1, 12));
-  sumar(r, e.coins, P[r].color === '#e30613' ? '#ff8f8f' : '#fff'); sfx.voto();
+  sumar(r, e.coins * doble, P[r].color === '#e30613' ? '#ff8f8f' : '#fff'); sfx.voto();
+  apuntar(r, e, e.coins * doble);
   p.userData.pose = [-2.9, -2.9];
   await tween(.5, k => { p.userData.salto = Math.sin(Math.PI * k) * .2; }, lin);
   p.userData.salto = 0; p.userData.pose = [null, null];
@@ -1145,6 +1214,27 @@ async function votoNulo(e, p, motivo) {
   await sleep(.5);
 }
 
+// Mitin: quien lo da elige partido y sus votos valen doble durante CFG.mitin segundos.
+async function turnoMitin(e, p) {
+  mostrarFicha(e, 'mitin'); bocadillo(p, '¡Vengo a dar un mitin! 📣', 2.8); sfx.bien();
+  await sleep(3.2);
+  ocultarFicha(); decir('¿De qué partido es el mitin?', 3);
+  await sleep(.35);
+  const r = await esperarRespuesta(e, libre, 'Pon en el chat qué partido tendrá votos dobles');
+  if (!r) { if (!actual.devolver) decir('Sin partido no hay mitin. ¡Siguiente!', 3); return; }
+  actual.cerrado = true;
+  const m = mitines.find(x => x.party === r && T < x.fin);
+  if (m) { m.fin += CFG.mitin; m.name = e.name; } else mitines.push({ party: r, name: e.name, fin: T + CFG.mitin });
+  mitines = mitines.filter(x => T < x.fin);
+  const min = Math.round(CFG.mitin / 60 * 10) / 10;
+  bocadillo(p, `¡Vota ${P[r].nombre}! 📣`, 3.2); decir(`¡Mitin de ${etq(r)}! Sus votos valen <b>doble</b> durante ${min} min.`, 5);
+  toast(`📣 <b>${esc(e.name)}</b> da un mitin: los votos de ${etq(r)} valen doble`, '', 6);
+  confeti(P[r].color); sfx.aplauso(3.5); setTimeout(() => { if (fase === 'mesa') $('confetis').innerHTML = ''; }, 6000);
+  camFoco = { x: urnas[r].x, y: 1.3, z: URNA_Z, hasta: T + 2.2 };
+  guardar();
+  await sleep(2.2);
+}
+
 async function turnoPucherazo(e, p) {
   mostrarFicha(e, 'pucherazo'); p.userData.pose[1] = -1.25; sfx.dinero();
   bocadillo(p, 'Presidente… esto es para usted 💶', 2.6);
@@ -1202,6 +1292,7 @@ async function atracoFallido(robo, rapido = false) {
   await robo.salida;
   const u = urnas[robo.party];
   votos[robo.party] = 0; reponerUrna(u, true);
+  aportes[robo.party] = {}; revisarInterventores(false);              // urna a cero: ese partido se queda sin interventor
   robos = robos.filter(r => r !== robo); guardar();
   toast(`⌛ Nadie llamó a la policía: ${etq(robo.party)} empieza de cero con una urna vacía`, 'rojo'); sfx.triste();
   const arriba = u.casa.clone(); arriba.y += 1.6;
@@ -1276,7 +1367,9 @@ async function conteo() {
     fila.children[3].textContent = total ? (v / total * 100).toFixed(1).replace('.', ',') + ' %' : '';
     votos[p.id] = 0; await cerrarTapa(u);
   }
-  blancos = 0; nulos = 0;
+  blancos = 0; nulos = 0; mitines = [];
+  for (const pt of PARTIDOS) aportes[pt.id] = {};
+  revisarInterventores(false);                                // elecciones nuevas: los interventores se marchan
   guardar();
   const orden = [...PARTIDOS].sort((a, b) => final[b.id] - final[a.id]);
   const g = $('ganador');
@@ -1325,7 +1418,7 @@ function onGift(g) {
     }
   } else {
     cola.push({ uid: g.uid, name: g.name || g.uid, img: g.img || '', coins: coins || 500, tipo, n: ++nSeq });
-    toast(tipo === 'atraco' ? `🔫 <b>${esc(g.name)}</b> prepara un atraco…` : `💰 <b>${esc(g.name)}</b> viene con un maletín sospechoso…`, tipo === 'atraco' ? 'rojo' : 'verde', 4);
+    toast(tipo === 'atraco' ? `🔫 <b>${esc(g.name)}</b> prepara un atraco…` : tipo === 'mitin' ? `📣 <b>${esc(g.name)}</b> viene a dar un mitin…` : `💰 <b>${esc(g.name)}</b> viene con un maletín sospechoso…`, tipo === 'atraco' ? 'rojo' : tipo === 'mitin' ? '' : 'verde', 4);
   }
   if (coins >= 500) sfx.moneda(); else sfx.pop();
   ordenar(); pintarCola(); guardar();
@@ -1388,7 +1481,7 @@ function demo() {
       if (cola.length > 6) continue;
       const name = pick(nombres) + Math.floor(Math.random() * 90), r = Math.random();
       if (Math.random() < .35) { onJoin({ uid: name.toLowerCase(), name, img: '' }); continue; }
-      const tipo = r < .07 ? 'ciberataque' : r < .14 ? 'pucherazo' : r < .2 ? 'atraco' : r < .32 ? 'policia' : 'voto';
+      const tipo = r < .05 ? 'mitin' : r < .1 ? 'ciberataque' : r < .14 ? 'pucherazo' : r < .2 ? 'atraco' : r < .32 ? 'policia' : 'voto';
       onGift({ uid: name.toLowerCase(), name, img: '', coins: tipo === 'voto' ? pick([1, 1, 5, 10, 30, 99, 199, 500, 1000]) : 500, tipo });
     }
   };
@@ -1450,6 +1543,7 @@ function paso(dt) {
   animarPersonas(dt);
   if (espera && CFG.auto && T >= espera.fin) espera.saltar();
   for (const r of robos) if (!r.resuelto && T >= r.fin && fase === 'mesa') atracoFallido(r);
+  for (const m of mitines) if (T >= m.fin && !m.avisado) { m.avisado = true; toast(`📣 Se acabó el mitin de ${etq(m.party)}: sus votos vuelven a valer lo normal`, '', 5); guardar(); }
   // mirada del presidente
   let ox = MIRA.x, oy = MIRA.y, oz = MIRA.z;
   if (camFoco && T < camFoco.hasta) { ox = camFoco.x; oy = camFoco.y; oz = camFoco.z; }
@@ -1501,10 +1595,12 @@ window.mesa = {
     T: +T.toFixed(1), fase, votos: { ...votos }, blancos, nulos, cola: cola.map(e => `${e.name}:${e.coins}:${e.tipo}`),
     actual: actual && `${actual.e.name}:${actual.e.tipo}`, esperando: espera && +(espera.fin - T).toFixed(1),
     robos: robos.map(r => `${r.party}:${Math.ceil(r.fin - T)}${r.resuelto ? ':resuelto' : ''}`), sub: $('sub').textContent,
+    mitines: mitines.filter(m => T < m.fin).map(m => `${m.party}:${Math.ceil(m.fin - T)}`),
+    interventores: Object.fromEntries(Object.entries(interv).map(([k, v]) => [k, v.uid])),
   }),
 };
 
-cargar(); ordenar(); pintarCola(); pintarLeyenda();
+cargar(); ordenar(); pintarCola(); pintarLeyenda(); revisarInterventores(false);
 if (CFG.demo) demo(); else conectar();
 director();
 requestAnimationFrame(cuadro);

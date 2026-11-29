@@ -31,6 +31,8 @@
   .chip.robada { background: #1b1b1b; border-color: #ff3b3b; animation: parpadeo .7s infinite; }
   .chip.robada span { font-size: calc(2.6 * var(--u)); color: #ff5a5a; }
   .contando .chip { visibility: hidden; }
+  .chip.doble { border-color: #ffd23a; box-shadow: 0 0 calc(2.4 * var(--u)) #ffc400; }
+  .chip.doble b::after { content: '  ×2'; color: #ffe36e; }
   .chip.golpe { animation: golpe .45s; }
   @keyframes golpe { 30% { transform: translate(-50%, -100%) scale(1.25); } }
   @keyframes parpadeo { 50% { opacity: .55; } }
@@ -48,6 +50,7 @@
   .q img { width: calc(4 * var(--u)); height: calc(4 * var(--u)); border-radius: 50%; object-fit: cover; flex: none; }
   .q b { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .q span { font-weight: 800; color: #ffd75a; font-variant-numeric: tabular-nums; }
+  .q.t-mitin { background: rgba(190,140,0,.45); }
   .q.t-pucherazo { background: rgba(60,160,70,.4); } .q.t-atraco { background: rgba(200,40,40,.45); }
   .q.ahora { outline: calc(.25 * var(--u)) solid #ffc400; background: rgba(255,196,0,.18); }
   #cola .mas, #cola .vacia { font-size: calc(1.7 * var(--u)); opacity: .7; text-align: center; margin-top: calc(.8 * var(--u)); }
@@ -57,6 +60,7 @@
   .robo img { width: calc(7 * var(--u)); height: calc(7 * var(--u)); object-fit: contain; flex: none; }
   .robo div { flex: 1; line-height: 1.25; } .robo div b { color: #ffe36e; }
   .robo .seg { font-size: calc(5.5 * var(--u)); font-weight: 900; font-variant-numeric: tabular-nums; min-width: calc(9 * var(--u)); text-align: right; }
+  .robo.mitin { background: linear-gradient(90deg, #8a6400, #c79200); border-color: #fff2c0; box-shadow: 0 0 calc(3 * var(--u)) rgba(255,196,0,.55); }
   .toast { background: rgba(10,16,28,.9); border-radius: calc(1 * var(--u)); padding: calc(.9 * var(--u)) calc(1.8 * var(--u)); font-size: calc(2.4 * var(--u)); font-weight: 600; border: 1px solid rgba(255,255,255,.3); animation: entra .3s; }
   .toast.rojo { background: #a30000; } .toast.verde { background: #136c2e; } .toast.azul { background: #173f9c; } .toast.hack { background: #000; color: #37ff5a; font-family: Consolas, monospace; border-color: #37ff5a; }
   @keyframes entra { from { transform: translateY(-2vh); opacity: 0; } }
@@ -79,6 +83,7 @@
   #ficha .votos { font-size: calc(3 * var(--u)); font-weight: 900; color: #b01212; }
   #ficha .mrz { font-family: Consolas, monospace; font-size: calc(1.5 * var(--u)); letter-spacing: .12em; opacity: .6; margin-top: calc(.8 * var(--u)); overflow: hidden; white-space: nowrap; }
   #ficha.pucherazo { background: linear-gradient(135deg, #e9ffe6, #9fd99a 60%, #d8f0b0); }
+  #ficha.mitin { background: linear-gradient(135deg, #fff6d6, #ffd75a 60%, #ffe9a8); }
   #ficha.atraco { background: linear-gradient(135deg, #2a2a2a, #111); color: #fff; border-color: #ff3b3b; }
   #ficha.atraco img { border-color: #ff3b3b; } #ficha.atraco .cab { border-color: rgba(255,255,255,.4); }
 
@@ -92,7 +97,7 @@
   #reloj.poco { background: conic-gradient(#ff3b3b var(--p, 100%), rgba(255,255,255,.15) 0); } #reloj.poco span { color: #ff6b6b; }
   #reloj.fin span { font-size: calc(3.2 * var(--u)); color: #ff6b6b; animation: parpadeo .6s infinite; }
 
-  #leyenda { position: absolute; left: 0; right: 0; bottom: 0; height: calc(6.8 * var(--u)); display: flex; align-items: center; justify-content: center; gap: calc(2.2 * var(--u)); background: rgba(10,16,28,.9); font-size: calc(1.85 * var(--u)); border-top: calc(.3 * var(--u)) solid #ffc400; }
+  #leyenda { position: absolute; left: 0; right: 0; bottom: 0; height: calc(6.8 * var(--u)); display: flex; align-items: center; justify-content: center; gap: calc(2.4 * var(--u)); background: rgba(10,16,28,.9); font-size: calc(1.9 * var(--u)); white-space: nowrap; border-top: calc(.3 * var(--u)) solid #ffc400; }
   #leyenda div { display: flex; align-items: center; gap: calc(.8 * var(--u)); } #leyenda img { height: calc(5 * var(--u)); } #leyenda b { color: #ffe36e; }
 
   #sonido { position: absolute; right: calc(2 * var(--u)); bottom: calc(8.5 * var(--u)); font-size: calc(2 * var(--u)); font-weight: 700; background: rgba(10,16,28,.9); border: 1px solid #ffc400; border-radius: calc(1 * var(--u)); padding: calc(.8 * var(--u)) calc(1.4 * var(--u)); animation: parpadeo 1.4s infinite; }

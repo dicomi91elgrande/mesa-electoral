@@ -31,6 +31,7 @@ Cada `git push` redepliega; los votos no se pierden porque viven en el navegador
 | Comentar `yo` | Entra en la cola gratis con 1 voto, una vez por elecciones (hasta el siguiente conteo). |
 | Cualquiera | Entra en la cola para votar. 1 moneda = 1 voto. Si regala más mientras espera, se suma. |
 | Super GG | **Ciberataque**: el ordenador sale hackeado y un partido al azar gana o pierde 50 votos. |
+| Confetti | **Mitin**: elige partido por el chat y sus votos valen doble durante 2 minutos (temporizador en pantalla). Otro mitin del mismo partido suma 2 minutos más. |
 | Money Gun | **Pucherazo**: soborna al presidente y elige de qué urna se quitan 500 votos. |
 | Galaxy | **Atraco**: elige una urna y se la lleva. 60 s para que alguien llame a la policía. |
 | Giraffe | **Policía**: si hay un atraco en marcha, detienen al ladrón y la urna vuelve con sus votos. Sin atraco, vota como un regalo normal. |
@@ -46,6 +47,9 @@ Cada `git push` redepliega; los votos no se pierden porque viven en el navegador
 - Voto nulo: si contesta `nulo`, si nombra dos opciones en el mismo mensaje («pp y vox»), o si no se decide y pulsas
   «Siguiente». El presidente estampa NULO en la papeleta y la tira a la papelera de la mesa. Igual que el blanco, solo se
   cuenta en el ordenador («Nulos: N»).
+- Interventores: quien más votos le ha dado a cada partido en las elecciones en curso se queda en la sala como su
+  interventor, vestido del color del partido y con la acreditación al cuello, merodeando por el lado izquierdo.
+  Si otro le supera, le sustituye. Se marchan con el conteo final, o si su urna vuelve a cero tras un atraco.
 - Al llegar el reloj a cero **no pasa solo**: espera a «Siguiente». Con `?auto` en la dirección pasa solo.
 - Mientras una urna está robada no se puede votar ni actuar sobre ella. Si nadie llama a la policía,
   vuelve una urna vacía y ese partido empieza de cero.
