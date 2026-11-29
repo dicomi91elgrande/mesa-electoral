@@ -14,24 +14,25 @@ ráfagas de regalos normales de una misma persona (cien rosas seguidas = un rega
 Uso:   python relay.py        (o iniciar-relay.bat)
 Estado: http://127.0.0.1:3231/
 """
+import http.client
 import json
 import os
 import threading
 import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import urlparse, parse_qs
-from urllib.request import Request, urlopen
 
 from server import parse_body, party_of, wants_in, find_gift, tipo_of, load_gifts     # mismas reglas que el servidor
 
 PORT = int(os.environ.get('RELAY_PORT', 3231))
 REMOTO = os.environ.get('RELAY_REMOTO', 'https://mesa-electoral-r0ck.onrender.com')
 TOKEN = os.environ.get('HOOK_TOKEN', '')
-CADA = 0.15              # segundos entre envíos a Render
+CADA = 0.04              # segundos que se espera para juntar lo que llega a la vez
 MAX_LOTE = 150
 MAX_COLA = 20000
 
 cola, lock = [], threading.Lock()
+hay = threading.Event()           # avisa al hilo de envío en cuanto entra algo: no se espera a un reloj
 st = {'options': 0, 'agrupados': 0, 'recibidos': 0, 'descartados': 0, 'enviados': 0, 'lotes': 0, 'errores': 0, 'ultimo_error': '', 'desde': time.time(), 'ms_lote': 0}
 
 
@@ -156,36 +157,60 @@ class Handler(BaseHTTPRequestHandler):
             st['recibidos'] += 1
             if obj and util(obj) and len(cola) < MAX_COLA:
                 cola.append(obj)
+                hay.set()
             else:
                 st['descartados'] += 1
         self.responder({'ok': True})
 
 
 def enviar():
-    url = REMOTO + '/api' + ('?token=' + TOKEN if TOKEN else '')
+    """Reenvía a Render en cuanto hay algo, por una conexión que se mantiene abierta (sin renegociar en cada envío)."""
+    u = urlparse(REMOTO)
+    ruta = '/api' + ('?token=' + TOKEN if TOKEN else '')
+    Conn = http.client.HTTPSConnection if u.scheme == 'https' else http.client.HTTPConnection
+    conn = None
     while True:
-        time.sleep(CADA)
+        hay.wait(1)
+        time.sleep(CADA)                       # un instante para que lo que llega junto viaje junto
         with lock:
             lote = cola[:MAX_LOTE]
+            if len(cola) <= MAX_LOTE:
+                hay.clear()
         if not lote:
             continue
         try:
             t0 = time.time()
             body = json.dumps({'action': 'lote', 'eventos': agrupar(lote)}, ensure_ascii=False).encode('utf-8')
-            req = Request(url, data=body, headers={'Content-Type': 'application/json', 'User-Agent': 'mesa-relay'})
-            with urlopen(req, timeout=10) as resp:
-                ok = json.loads(resp.read().decode('utf-8')).get('ok')
-            if not ok:
-                raise RuntimeError('el servidor no aceptó el lote')
+            for intento in (1, 2):             # si la conexión guardada se cerró, se abre otra y se repite una vez
+                try:
+                    if conn is None:
+                        conn = Conn(u.netloc, timeout=10)
+                    conn.request('POST', ruta, body, {'Content-Type': 'application/json', 'User-Agent': 'mesa-relay', 'Connection': 'keep-alive'})
+                    resp = conn.getresponse()
+                    data = resp.read()
+                    break
+                except Exception:
+                    try:
+                        conn.close()
+                    except Exception:
+                        pass
+                    conn = None
+                    if intento == 2:
+                        raise
+            if resp.status != 200 or not json.loads(data.decode('utf-8')).get('ok'):
+                raise RuntimeError('el servidor no aceptó el lote (%s)' % resp.status)
             with lock:
                 del cola[:len(lote)]
                 st['enviados'] += len(lote)
                 st['lotes'] += 1
                 st['ms_lote'] = round((time.time() - t0) * 1000)
+                if cola:
+                    hay.set()
         except Exception as exc:               # Render reiniciando o sin red: se reintenta, no se pierde nada
             with lock:
                 st['errores'] += 1
                 st['ultimo_error'] = repr(exc)[:200]
+            hay.set()
             time.sleep(1)
 
 

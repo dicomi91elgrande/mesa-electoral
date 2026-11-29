@@ -200,6 +200,9 @@ def send_gift(uid, name, img, coins, gift, n=1, tipo=None):
 def handle_webhook(obj):
     """Evento de Interactive/TikFinity. Devuelve una etiqueta para el log."""
     uid = norm_uid(obj.get('username') or obj.get('user'), obj.get('nickname') or '')
+    if uid.startswith('zzcarga'):              # pruebas de carga: se reenvían para medir, pero el juego las ignora
+        push('prueba', keep=False, uid=uid, name=str(obj.get('nickname') or ''))
+        return 'prueba'
     name = clean_name(obj.get('nickname') or obj.get('nick') or obj.get('username'), uid)
     img = clean_img(obj.get('imgprofile') or obj.get('img') or obj.get('avatar') or obj.get('profilePictureUrl'))
     event = str(obj.get('event') or '').lower()
