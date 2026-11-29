@@ -515,4 +515,8 @@ if __name__ == '__main__':
     log(f' Panel   : http://localhost:{PORT}/panel')
     log(f' WebHook : http://localhost:{PORT}/webhook')
     log('=' * 60)
-    ThreadingHTTPServer(('0.0.0.0', PORT), Handler).serve_forever()
+    class Servidor(ThreadingHTTPServer):
+        request_queue_size = 256      # por defecto son 5 conexiones en espera: con ráfagas se rechazaban y el reintento tardaba 4 s
+        daemon_threads = True
+
+    Servidor(('0.0.0.0', PORT), Handler).serve_forever()
