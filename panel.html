@@ -27,6 +27,8 @@
     <button class="oro" onclick="api({action:'siguiente'})">⏭ Siguiente <small>(N)</small></button>
     <button class="oro" onclick="api({action:'conteo'})">📊 Conteo final <small>(C)</small></button>
     <button class="rojo" onclick="if(confirm('¿Borrar votos y cola?'))api({action:'reset'})">Reiniciar todo</button>
+    <p>Decidir a mano por quien está en la mesa:<br>
+      <button onclick="fetch('/do/pp')" style="background:#1d84ce">PP</button><button onclick="fetch('/do/vox')" style="background:#4fa81a">VOX</button><button onclick="fetch('/do/psoe')" style="background:#e30613">PSOE</button><button onclick="fetch('/do/fa')" style="background:#8e2a8b">FRENTE AMPLIO</button></p>
     <p><small>Con la ventana del juego activa: <code>N</code> = siguiente, <code>C</code> = conteo (y otra vez para cerrar los resultados).</small></p>
     <div id="estado"></div>
   </div>

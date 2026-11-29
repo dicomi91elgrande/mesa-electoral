@@ -9,7 +9,7 @@ MESA ELECTORAL - simulador de presidente de mesa para TikTok LIVE.
 - Widget de la cola (fuente aparte): /cola
 - WebHook de Interactive:           /webhook   (POST JSON)
 - Quien comenta «yo» entra a votar gratis con 1 voto (detrás de los regalos).
-- Atajos (GET):                     /do/siguiente  /do/conteo
+- Atajos (GET):                     /do/siguiente  /do/conteo  /do/pp  /do/vox  /do/psoe  /do/fa
 
 El servidor solo clasifica y reenvía: la partida (cola, votos, atracos) vive en la página
 del juego, que la guarda en localStorage. Así un reinicio del servidor no borra los votos.
@@ -337,8 +337,14 @@ class Handler(BaseHTTPRequestHandler):
             name = path[4:]
             if not self.token_ok():
                 return
+            partido = {'pp': 'pp', 'vox': 'vox', 'psoe': 'psoe', 'fa': 'fa', 'frenteamplio': 'fa'}.get(name)
+            if partido:                         # el presidente decide a mano por quien está en la mesa
+                with lock:
+                    push('cmd', cmd='elige', party=partido)
+                self.send_json({'ok': True, 'accion': 'elige', 'partido': partido})
+                return
             if name not in CMDS:
-                self.send_json({'ok': False, 'error': 'Acción desconocida', 'acciones': list(CMDS)}, 404)
+                self.send_json({'ok': False, 'error': 'Acción desconocida', 'acciones': list(CMDS) + ['pp', 'vox', 'psoe', 'fa']}, 404)
                 return
             with lock:
                 push('cmd', cmd=name)

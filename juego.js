@@ -1443,7 +1443,13 @@ function onChat(c) {
   else if (actual && actual.e.uid === c.uid && !actual.cerrado) actual.previa = c.party;
 }
 
-function onCmd(cmd) {
+function onCmd(cmd, party) {
+  if (cmd === 'elige') {                                    // el presidente decide a mano por quien está en la mesa
+    if (!P[party]) return;
+    if (espera) espera.responder(party);
+    else if (actual && !actual.cerrado) actual.previa = party;        // aún no le han preguntado: se aplica en cuanto toque
+    return;
+  }
   if (cmd === 'siguiente') {
     if (cerrarResultados) cerrarResultados();
     else if (espera) espera.saltar();
@@ -1463,6 +1469,7 @@ addEventListener('keydown', ev => {
   const k = ev.key.toLowerCase();
   if (k === 'n' || k === 'arrowright' || k === ' ') { ev.preventDefault(); onCmd('siguiente'); }
   if (k === 'c') onCmd('conteo');
+  if ('1234'.includes(k) && k) onCmd('elige', PARTIDOS[+k - 1].id);        // 1-4: PP, VOX, PSOE, FRENTE AMPLIO a mano
   if (k === 'm') { AJ.musica = !AJ.musica; volumen(); toast(AJ.musica ? '🎵 Música activada' : '🎵 Música desactivada', '', 2); }
   if (k === '0') { AJ.mudo = !AJ.mudo; volumen(); toast(AJ.mudo ? '🔇 Silencio total' : '🔊 Sonido activado', '', 2); }
 });
@@ -1474,7 +1481,7 @@ function conectar() {
     let e; try { e = JSON.parse(m.data); } catch { return; }
     if (e.kind === 'hello') { if (e.boot !== sse.boot) { sse.boot = e.boot; sse.last = 0; guardar(); } estadoPend = true; return; }   // al (re)conectar reenvía el estado para el panel y el widget de la cola
     if (e.id) { if (e.id <= sse.last) return; sse.last = e.id; guardarPend = true; }
-    if (e.kind === 'gift') onGift(e); else if (e.kind === 'chat') onChat(e); else if (e.kind === 'join') onJoin(e); else if (e.kind === 'cmd') onCmd(e.cmd);
+    if (e.kind === 'gift') onGift(e); else if (e.kind === 'chat') onChat(e); else if (e.kind === 'join') onJoin(e); else if (e.kind === 'cmd') onCmd(e.cmd, e.party);
   };
 }
 
