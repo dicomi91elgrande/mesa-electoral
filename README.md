@@ -85,6 +85,17 @@ Dos acciones WebHook (POST, JSON) a `/webhook`, en los eventos Chat y Gift (mín
 {"event":"gift","username":"{username}","nickname":"{nickname}","imgprofile":"{imgprofile}","coins":"{coins}","giftid":"{giftid}","giftname":"{giftname}"}
 ```
 
+## Repetidor local (para directos con mucho chat)
+
+Interactive manda los webhooks de uno en uno y espera cada respuesta: contra Render son unos 0,2 s por evento (5 por
+segundo) y con mucho chat se acumulan minutos de retraso. `relay.py` corre en el PC, responde al instante, descarta
+los comentarios que no sirven y reenvía el resto a Render en bloques.
+
+- Arrancar: `iniciar-relay.bat` (o `python relay.py`). Estado: http://127.0.0.1:3231/
+- En Interactive, las acciones `Mesa chat` y `Mesa regalo` deben apuntar a `http://127.0.0.1:3231/webhook`.
+- Si el repetidor no está abierto, Interactive no entrega nada: o se arranca antes del directo, o se vuelve a poner
+  la dirección de Render en las dos acciones.
+
 ## Cómo está hecho
 
 - `server.py`: solo clasifica y reenvía eventos (SSE). Qué regalo hace qué está arriba, en `ESPECIALES`;
