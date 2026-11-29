@@ -6,7 +6,8 @@ Interactive envía los webhooks de uno en uno y espera la respuesta de cada uno.
 0,2 s por evento (unos 5 por segundo): con mucho chat se acumulan y los regalos llegan con minutos de retraso.
 
 Este repetidor corre en tu PC, contesta al instante y reenvía los eventos a Render en bloques. Además descarta
-aquí mismo los comentarios que no sirven (los que no son «yo», ni un partido, ni blanco o nulo).
+aquí mismo los comentarios que no sirven (los que no son «yo», ni un partido, ni blanco o nulo) y junta las
+ráfagas de regalos normales de una misma persona (cien rosas seguidas = un regalo de 100 monedas).
 
   Interactive --POST--> http://127.0.0.1:3231/webhook --(bloques)--> Render /api {action: lote}
 
@@ -21,17 +22,17 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import urlparse, parse_qs
 from urllib.request import Request, urlopen
 
-from server import parse_body, party_of, wants_in     # mismas reglas que el servidor
+from server import parse_body, party_of, wants_in, find_gift, tipo_of, load_gifts     # mismas reglas que el servidor
 
 PORT = int(os.environ.get('RELAY_PORT', 3231))
 REMOTO = os.environ.get('RELAY_REMOTO', 'https://mesa-electoral-r0ck.onrender.com')
 TOKEN = os.environ.get('HOOK_TOKEN', '')
-CADA = 0.25              # segundos entre envíos a Render
+CADA = 0.15              # segundos entre envíos a Render
 MAX_LOTE = 150
 MAX_COLA = 20000
 
 cola, lock = [], threading.Lock()
-st = {'options': 0, 'recibidos': 0, 'descartados': 0, 'enviados': 0, 'lotes': 0, 'errores': 0, 'ultimo_error': '', 'desde': time.time(), 'ms_lote': 0}
+st = {'options': 0, 'agrupados': 0, 'recibidos': 0, 'descartados': 0, 'enviados': 0, 'lotes': 0, 'errores': 0, 'ultimo_error': '', 'desde': time.time(), 'ms_lote': 0}
 
 
 def util(obj):
@@ -41,6 +42,40 @@ def util(obj):
     if event == 'comment' or (comment is not None and 'coins' not in obj):
         return bool(party_of(comment) or wants_in(comment))
     return True
+
+
+def numero(v, por_defecto=None):
+    try:
+        return int(float(str(v)))
+    except (TypeError, ValueError):
+        return por_defecto
+
+
+def agrupar(lote):
+    """Cien rosas seguidas de la misma persona viajan como un solo regalo de 100 monedas.
+
+    Solo se juntan regalos normales (los que dan votos): un mitin, un atraco, etc. siguen yendo de uno en uno.
+    Los comentarios no se tocan y se respeta el orden de llegada.
+    """
+    out, vistos = [], {}
+    for o in lote:
+        es_regalo = str(o.get('event') or '').lower() in ('gift', 'coins') or 'coins' in o
+        gift = find_gift(o.get('giftid'), o.get('giftname')) if es_regalo else None
+        coins = numero(o.get('coins')) if es_regalo else None
+        if not es_regalo or coins is None or tipo_of(gift) != 'voto':
+            out.append(o)
+            continue
+        total = coins * min(max(numero(o.get('repeat'), 1), 1), 1000)
+        clave = str(o.get('username') or o.get('nickname') or '')
+        if clave in vistos:
+            vistos[clave]['coins'] = str(numero(vistos[clave]['coins'], 0) + total)
+            st['agrupados'] += 1
+        else:
+            o = dict(o, coins=str(total))
+            o.pop('repeat', None)
+            vistos[clave] = o
+            out.append(o)
+    return out
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -136,7 +171,7 @@ def enviar():
             continue
         try:
             t0 = time.time()
-            body = json.dumps({'action': 'lote', 'eventos': lote}, ensure_ascii=False).encode('utf-8')
+            body = json.dumps({'action': 'lote', 'eventos': agrupar(lote)}, ensure_ascii=False).encode('utf-8')
             req = Request(url, data=body, headers={'Content-Type': 'application/json', 'User-Agent': 'mesa-relay'})
             with urlopen(req, timeout=10) as resp:
                 ok = json.loads(resp.read().decode('utf-8')).get('ok')
@@ -155,6 +190,7 @@ def enviar():
 
 
 if __name__ == '__main__':
+    load_gifts()
     threading.Thread(target=enviar, daemon=True).start()
     print(f' Repetidor de Mesa electoral en http://127.0.0.1:{PORT}/webhook  ->  {REMOTO}', flush=True)
     ThreadingHTTPServer(('127.0.0.1', PORT), Handler).serve_forever()

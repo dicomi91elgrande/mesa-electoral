@@ -100,9 +100,10 @@ const sfx = {
   tic() { tono(1100, .05, { tipo: 'square', vol: .05 }); },
   tictac() { tono(750, .03, { tipo: 'square', vol: .018 }); },
   tiempo() { tono(220, .55, { tipo: 'sawtooth', vol: .1, f2: 185, filtro: 1200 }); tono(233, .55, { tipo: 'sawtooth', vol: .08, filtro: 1200 }); },
-  pop() { tono(480, .1, { f2: 920, vol: .07 }); },
+  pop() { const t = performance.now(); if (t - (sfx.popT || 0) < 140) return; sfx.popT = t; tono(480, .1, { f2: 920, vol: .07 }); },
   sello() { tono(90, .16, { f2: 45, vol: .3 }); soplo(.07, { tipo: 'lowpass', f: 700, vol: .16 }); },
-  moneda() { tono(1568, .08, { tipo: 'square', vol: .045 }); tono(2093, .3, { tipo: 'square', vol: .045, t: .07 }); },
+  moneda() { const t = performance.now(); if (t - (sfx.monT || 0) < 250) return; sfx.monT = t; sfx.moneda2(); },
+  moneda2() { tono(1568, .08, { tipo: 'square', vol: .045 }); tono(2093, .3, { tipo: 'square', vol: .045, t: .07 }); },
   paso(v = 1) { soplo(.07, { tipo: 'lowpass', f: 240, vol: .1 * v, seco: true }); },
   hack() { for (let i = 0; i < 14; i++) tono(200 + Math.random() * 1800, .07, { tipo: 'sawtooth', vol: .07, t: i * .06 }); soplo(1.1, { f: 200, f2: 4000, vol: .05, q: 4 }); },
   alarma() { for (let i = 0; i < 6; i++) tono(i % 2 ? 660 : 880, .22, { tipo: 'square', vol: .08, t: i * .22, filtro: 2500 }); },
@@ -854,8 +855,9 @@ let gratisUsados = new Set();     // quién ha gastado ya su voto gratis en esta
 let especiales = {};
 const sse = { boot: '', last: 0 };
 
-// Primero quien regaló (más monedas, antes); después quien entró gratis con «yo», por orden de llegada.
-function ordenar() { cola.sort((a, b) => (b.gratis ? 0 : b.coins) - (a.gratis ? 0 : a.coins) || a.n - b.n); }
+// Primero los regalos especiales (por llegada); luego quien regaló (más monedas, antes); al final quien entró con «yo».
+const rango = e => e.tipo !== 'voto' ? 2 : e.gratis ? 0 : 1;        // 2 = mitin, pucherazo o atraco: pasan los primeros
+function ordenar() { cola.sort((a, b) => rango(b) - rango(a) || (rango(a) === 1 ? b.coins - a.coins : 0) || a.n - b.n); }
 
 // Los cuatro primeros votantes de la cola esperan de pie junto a la entrada.
 const fila = new Map();        // entrada de la cola -> personaje
@@ -937,7 +939,10 @@ function cargar() {
 
 // ------------------------------------------------------------------ HUD
 const ICONO = { voto: '🗳️', pucherazo: '💰', atraco: '🔫', mitin: '📣' };
-function pintarCola() {
+let colaSucia = false;
+function pintarCola() { colaSucia = true; }                  // se repinta agrupado: con cientos de regalos seguidos no ahoga la página
+setInterval(() => { if (colaSucia) { colaSucia = false; pintarColaYa(); } }, 200);
+function pintarColaYa() {
   const fila = (e, ahora) => `<div class="q t-${e.tipo}${ahora ? ' ahora' : ''}"><img data-u="${esc(e.img || '')}" data-n="${esc(e.name)}"><b>${esc(e.name)}</b>` +
     `<span>${e.tipo === 'voto' ? (e.gratis ? '«yo» · ' : '') + fmt(e.coins) + ' 🗳️' : ICONO[e.tipo] + ' ' + e.tipo.toUpperCase()}</span></div>`;
   let h = `<h3><span>COLA PARA VOTAR</span><i>${cola.length}</i></h3>`;
@@ -1105,7 +1110,7 @@ async function atender(e) {
     if (e.tipo === 'mitin') { en(megafono(), 0, -.3, .05, p.userData.codos[1]); p.userData.pose[1] = -1.5; p.userData.codo[1] = -1.25; }
   }
   actual = { e, p }; pintarCola(); guardar();
-  const vel = e.tipo === 'atraco' ? 3.6 : conPrisa() ? 4.2 : 2.9;
+  const vel = e.tipo === 'atraco' ? 3.6 : 2.9;
   if (e.tipo === 'atraco') { sfx.alarma(); destello('on'); vista.tiembla = T + .8; }
   if (!deFila) { await mover(p, PUERTA.x, PUERTA.z + 1, vel); await mover(p, PASO.x, PASO.z, vel); }
   await mover(p, MESA.x, MESA.z, vel);
@@ -1120,20 +1125,14 @@ async function atender(e) {
 }
 
 async function turnoVoto(e, p) {
-  const prisa = conPrisa(), pre = preferencia.get(e.uid);
-  preferencia.delete(e.uid);
-  let r;
-  if (prisa && pre && !urnas[pre].robada) r = pre;             // voto exprés: ya lo había escrito en el chat
-  else {
-    decir('Buenos días. Su DNI, por favor.', 0);
-    await sleep(prisa ? .5 : 1.2);
-    p.userData.pose[1] = -1.35; bocadillo(p, 'Aquí tiene 🪪', 1.6); mostrarFicha(e, 'dni'); sfx.dni();
-    await sleep(prisa ? 1.6 : CFG.dni);                         // el DNI se queda en grande unos segundos
-    ocultarFicha(); p.userData.pose[1] = null;
-    decir('Gracias. ¿A quién quiere votar?', 3);
-    await sleep(.35);
-    r = await esperarRespuesta(e, libre, 'Pon en el chat para quién va tu voto', prisa && e.gratis ? 10 : 0);   // solo los de «yo» pasan solos; quien regaló conserva sus 20 s
-  }
+  decir('Buenos días. Su DNI, por favor.', 0);
+  await sleep(1.2);
+  p.userData.pose[1] = -1.35; bocadillo(p, 'Aquí tiene 🪪', 1.6); mostrarFicha(e, 'dni'); sfx.dni();
+  await sleep(CFG.dni);                                       // el DNI se queda en grande unos segundos
+  ocultarFicha(); p.userData.pose[1] = null;
+  decir('Gracias. ¿A quién quiere votar?', 3);
+  await sleep(.35);
+  const r = await esperarRespuesta(e, libre, 'Pon en el chat para quién va tu voto');
   if (!r) { if (!actual.devolver) { actual.cerrado = true; await votoNulo(e, p, 'tiempo'); } return; }      // no se decide: voto nulo
   actual.cerrado = true;
   if (r === 'blanco') return votoEnBlanco(e, p);
@@ -1416,7 +1415,7 @@ function onGift(g) {
   if (tipo === 'voto') {
     if (coins <= 0) return;
     if (actual && actual.e.tipo === 'voto' && actual.e.uid === g.uid && !actual.cerrado) {
-      actual.e.coins += coins; actual.e.gratis = false; pintarFicha(actual.e); pintarPregunta(); flota('+' + fmt(coins), actual.p.position.x, 2.2, actual.p.position.z, '#ffd75a');
+      actual.e.coins += coins; actual.e.gratis = false; pintarFicha(actual.e); pintarPregunta(); { const t = performance.now(); if (t - (onGift.flotaT || 0) > 400) { onGift.flotaT = t; flota('+' + fmt(coins), actual.p.position.x, 2.2, actual.p.position.z, '#ffd75a'); } }
     } else {
       const e = cola.find(e => e.uid === g.uid && e.tipo === 'voto');
       if (e) { e.coins += coins; e.gratis = false; if (g.img) e.img = g.img; }
@@ -1440,35 +1439,10 @@ function onJoin(j) {
 }
 function onChat(c) {
   if (!c || !(P[c.party] || ['blanco', 'nulo', 'doble'].includes(c.party))) return;
-  if (P[c.party]) { if (preferencia.size > 6000) preferencia.clear(); preferencia.set(c.uid, c.party); }   // lo que escribe mientras espera
   if (espera && espera.uid === c.uid) espera.responder(c.party);
   else if (actual && actual.e.uid === c.uid && !actual.cerrado) actual.previa = c.party;
 }
 
-// ---- cola larga: modo rápido
-// Con mucha gente esperando no da tiempo a atender a todos uno a uno. Entonces:
-//  · quien ya escribió su partido mientras esperaba vota sin DNI ni pregunta (voto exprés);
-//  · al resto se le enseña el DNI un momento y tiene menos tiempo para contestar, y si no contesta pasa solo;
-//  · y si la cola sigue siendo enorme, los últimos que ya eligieron partido votan por correo, sin pasar por la mesa.
-const preferencia = new Map();            // uid -> partido escrito en el chat
-const PRISA = 8, CORREO = 40;             // a partir de cuánta gente en cola se activa cada cosa
-const conPrisa = () => cola.length >= PRISA;
-let correoT = 0;
-function votoPorCorreo() {
-  if (fase !== 'mesa' || cola.length <= CORREO) return;
-  const suma = {}; let n = 0;
-  for (let i = cola.length - 1; i >= 12 && n < 15; i--) {              // de atrás hacia delante: los que más iban a esperar
-    const e = cola[i], party = e.tipo === 'voto' ? preferencia.get(e.uid) : null;
-    if (!party || urnas[party].robada) continue;
-    cola.splice(i, 1); preferencia.delete(e.uid);
-    const v = e.coins * (mitinDe(party) ? 2 : 1);
-    suma[party] = (suma[party] || 0) + v; apuntar(party, e, v); n++;
-  }
-  if (!n) return;
-  for (const party in suma) sumar(party, suma[party], '#cfe0ff');
-  toast(`📮 <b>Voto por correo</b>: ${n} ${n === 1 ? 'persona que ya había elegido' : 'personas que ya habían elegido'} partido`, 'azul', 4);
-  sfx.sobre(); pintarCola(); guardar();
-}
 function onCmd(cmd) {
   if (cmd === 'siguiente') {
     if (cerrarResultados) cerrarResultados();
@@ -1574,7 +1548,6 @@ function paso(dt) {
   }
   animarPersonas(dt);
   if (espera && (CFG.auto || espera.auto) && T >= espera.fin) espera.saltar();
-  if (T >= correoT) { correoT = T + 3; votoPorCorreo(); }
   for (const r of robos) if (!r.resuelto && T >= r.fin && fase === 'mesa') atracoFallido(r);
   for (const m of mitines) if (T >= m.fin && !m.avisado) { m.avisado = true; toast(`📣 Se acabó el mitin de ${etq(m.party)}: sus votos vuelven a valer lo normal`, '', 5); guardar(); }
   // mirada del presidente

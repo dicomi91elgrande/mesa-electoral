@@ -37,7 +37,8 @@ Cada `git push` redepliega; los votos no se pierden porque viven en el navegador
 | Giraffe | **Policía**: si hay un atraco en marcha, detienen al ladrón y la urna vuelve con sus votos. Sin atraco, vota como un regalo normal. |
 
 - Los cuatro primeros votantes de la cola esperan de pie en fila junto a la entrada.
-- La cola: primero quien regaló, ordenado por monedas (más monedas, antes); después quien entró con `yo`, por llegada.
+- La cola: primero los regalos especiales (mitin, pucherazo, atraco), por llegada; luego quien regaló, ordenado por
+  monedas (más monedas, antes); al final quien entró con `yo`, por llegada.
   Si alguien que entró con `yo` regala mientras espera, pasa al grupo de los regalos y conserva su voto gratis.
 - En la mesa: el presidente pide el DNI, que sale en grande 5 s (foto de perfil y nombre) y desaparece. Después aparece
   en grande «Pon en el chat para quién va tu voto» con el reloj de 20 s; al contestar se quita y se ve cómo vota.
@@ -50,9 +51,6 @@ Cada `git push` redepliega; los votos no se pierden porque viven en el navegador
 - Interventores: quien más votos le ha dado a cada partido en las elecciones en curso se queda en la sala como su
   interventor, vestido del color del partido y con la acreditación al cuello, merodeando por el lado izquierdo.
   Si otro le supera, le sustituye. Se marchan con el conteo final, o si su urna vuelve a cero tras un atraco.
-- Cola larga (modo rápido, automático): con 8 o más esperando, quien ya escribió su partido en el chat vota sin DNI ni
-  pregunta; los de `yo` que no lo hicieron tienen 10 s y si no contestan pasan solos (nulo). Con más de 40, los últimos
-  de la cola que ya eligieron partido votan «por correo» en grupos, sin pasar por la mesa.
 - Al llegar el reloj a cero **no pasa solo**: espera a «Siguiente». Con `?auto` en la dirección pasa solo.
 - Mientras una urna está robada no se puede votar ni actuar sobre ella. Si nadie llama a la policía,
   vuelve una urna vacía y ese partido empieza de cero.
