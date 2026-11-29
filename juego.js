@@ -513,7 +513,7 @@ PARTIDOS.forEach((pt, i) => {
   const tapa = new THREE.Group(); en(tapa, 0, .43, -.19, g);
   en(box(.5, .03, .4, pt.color), 0, .015, .19, tapa); en(box(.22, .008, .025, '#0c0c0c'), 0, .033, .19, tapa);
   const chip = document.createElement('div'); chip.className = 'chip'; chip.style.setProperty('--c', pt.color);
-  chip.innerHTML = `<b>${pt.nombre}</b><span>0</span>`; capa.appendChild(chip);
+  chip.innerHTML = `<b>${i + 1} · ${pt.nombre}</b><span>0</span>`; capa.appendChild(chip);
   urnas[pt.id] = { pt, g, casa, tapa, papel, chip, num: chip.lastChild, x: casa.x, robada: false, visto: -1 };
 });
 function nivelUrna(u, v) {
@@ -1096,7 +1096,7 @@ const libre = party => {
   if (party === 'blanco' || party === 'nulo' || party === 'doble') return actual && actual.e.tipo === 'voto' ? null : 'Eso no es una urna. Elige un partido.';
   return urnas[party].robada ? `La urna de ${etq(party)} ha sido robada. Elige otra.` : null;
 };
-const OPCIONES = () => PARTIDOS.filter(p => !urnas[p.id].robada).map(p => etq(p.id)).join(' ');
+const OPCIONES = () => PARTIDOS.filter(p => !urnas[p.id].robada).map(p => `<span class="p" style="background:${p.color}">${PARTIDOS.indexOf(p) + 1} · ${p.nombre}</span>`).join(' ');      // con su número: en el chat vale «1», «2», «3» o «4»
 
 async function atender(e) {
   const tipo = e.tipo === 'atraco' ? 'ladron' : e.tipo === 'pucherazo' ? 'corrupto' : 'votante';
@@ -1132,7 +1132,7 @@ async function turnoVoto(e, p) {
   ocultarFicha(); p.userData.pose[1] = null;
   decir('Gracias. ¿A quién quiere votar?', 3);
   await sleep(.35);
-  const r = await esperarRespuesta(e, libre, 'Pon en el chat para quién va tu voto');
+  const r = await esperarRespuesta(e, libre, 'Pon en el chat el número de tu voto');
   if (!r) { if (!actual.devolver) { actual.cerrado = true; await votoNulo(e, p, 'tiempo'); } return; }      // no se decide: voto nulo
   actual.cerrado = true;
   if (r === 'blanco') return votoEnBlanco(e, p);

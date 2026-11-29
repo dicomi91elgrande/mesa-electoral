@@ -42,7 +42,8 @@ Cada `git push` redepliega; los votos no se pierden porque viven en el navegador
   Si alguien que entró con `yo` regala mientras espera, pasa al grupo de los regalos y conserva su voto gratis.
 - En la mesa: el presidente pide el DNI, que sale en grande 5 s (foto de perfil y nombre) y desaparece. Después aparece
   en grande «Pon en el chat para quién va tu voto» con el reloj de 20 s; al contestar se quita y se ve cómo vota.
-  El espectador contesta con el partido: `pp`, `vox`, `psoe`, `frente amplio` (también `frente`).
+  El espectador contesta con el número o el partido: `1` o `pp`, `2` o `vox`, `3` o `psoe`, `4` o `frente amplio`
+  (los números existen porque TikTok censura «pp» en el chat).
 - Voto en blanco: si contesta `blanco`, se le ve meter un papel en blanco en el sobre y echarlo en una urna cualquiera.
   No suma a ningún partido ni sale en el escrutinio: solo se cuenta en la pantalla del ordenador («En blanco: N»).
 - Voto nulo: si contesta `nulo`, si nombra dos opciones en el mismo mensaje («pp y vox»), o si no se decide y pulsas
