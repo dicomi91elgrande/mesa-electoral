@@ -265,6 +265,13 @@ def api_action(a, d):
             name = random.choice(TEST_NAMES) + str(random.randint(1, 99))
             coins = random.choice([1, 1, 1, 5, 5, 10, 30, 99, 199, 500])
             send_gift(norm_uid(name), name, '', coins, None, 1, 'voto')
+    elif a == 'lote':                           # varios eventos de golpe, desde el repetidor local (relay.py)
+        evs = [o for o in (d.get('eventos') or []) if isinstance(o, dict)][:500]
+        for o in evs:
+            handle_webhook(o)
+        if evs:
+            recent.append({'t': ms(), 'method': 'LOTE', 'len': len(evs), 'raw': json.dumps(evs[-1], ensure_ascii=False)[:300]})
+            del recent[:-10]
     elif a in CMDS:
         push('cmd', cmd=a)
     else:
